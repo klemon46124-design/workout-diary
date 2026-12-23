@@ -6,7 +6,7 @@ const fixture={schema:2,seqCounter:22,active:22,extra:[],weeks:Array.from({lengt
 }))}
 const script=fs.readFileSync('index.html','utf8').split('<script>')[1].split('</script>')[0]
 const noop=()=>{},store={},dom={}
-function el(){return {insertAdjacentHTML:noop,focus:noop,value:'',getContext:()=>null,classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},style:{setProperty:noop},querySelector:()=>null,addEventListener:noop,scrollIntoView:noop,appendChild:noop,getBoundingClientRect:()=>({height:0}),setAttribute:noop}}
+function el(){return {reportValidity:()=>true,insertAdjacentHTML:noop,focus:noop,value:'',getContext:()=>null,classList:{add:noop,remove:noop,toggle:noop,contains:()=>false},style:{setProperty:noop},querySelector:()=>null,addEventListener:noop,scrollIntoView:noop,appendChild:noop,getBoundingClientRect:()=>({height:0}),setAttribute:noop}}
 global.window=global;global.document={body:el(),head:el(),createElement:el,getElementById:id=>dom[id]??=el(),querySelector:el,querySelectorAll:()=>[],addEventListener:noop}
 Object.assign(global,{addEventListener:noop,confirm:()=>true,localStorage:{getItem:k=>store[k],setItem:(k,v)=>store[k]=v},requestAnimationFrame:noop, getComputedStyle:()=>({getPropertyValue:()=>''}),firebase:{initializeApp:noop,auth:()=>({onAuthStateChanged:noop}),firestore:()=>({enablePersistence:async()=>{}})}})
 const RealDate=Date;let now='2026-12-23T09:00:00Z'
@@ -18,6 +18,16 @@ if(!global.navigator)global.navigator={}
 Object.defineProperty(navigator,'onLine',{value:false,writable:true,configurable:true})
 currentUser={uid:'test'};store.vl_test=JSON.stringify(fixture);await loadFromFirebase()
 const before=structuredClone(state.weeks)
+assert(hybridMode())
+for(let i=0;i<24;i++){
+ const w=cycleBuild(i)
+ assert.equal(cycleCount(w),[17,16,17][i%3]-(cycleLight(i)?6:0))
+ assert.equal(!!w.bike,i%3!==1)
+ assert.equal(w.exercises.filter(x=>x.skill).length,1)
+ if(cycleLight(i))assert(!w.guide.includes('раундов'))
+}
+choosePreview('classic')
+assert(!hybridMode())
 assert.equal(before.length,22)
 assert.equal(cyclePinned(),false);assert.equal(cycleCurrentWeek(),null);cyclePin();cyclePin();assert.ok(cyclePinned());assert.equal(state.weeks.length,22);await loadFromFirebase();assert.ok(cyclePinned());assert.equal(cycleStartKey(),'');assert.equal(cycleCurrentWeek(),null)
 now='2026-12-28T08:30:00Z';cycleStart(0);assert.equal(cycleStartKey(),'');assert.equal(state.weeks.length,22)
@@ -72,6 +82,20 @@ resolveSync(false);await syncSession.busy;assert.equal(remote.state.weeks.length
 navigator.onLine=false;state.dark=true;scheduleSave();await loadFromFirebase();assert.equal(state.dark,true);assert(syncSession.dirty)
 remote={state:fixture,updatedAt:'remote2'};navigator.onLine=true;await flushDiary(syncSession);assert(syncSession.conflict);resolveSync(true);assert.equal(state.weeks.length,22);assert(!syncSession.dirty)
 console.log('offline queue and both conflict resolutions ok')
+navigator.onLine=false
+choosePreview('hybrid');cyclePin();assert(!cycleStartKey());await loadFromFirebase()
+assert(hybridMode());cycleBegin()
+for(let i=0;i<24;i++){
+ now=cycleKey(i)+'T10:00:00Z';cycleStart(i)
+ const w=cycleLog(i);assert(w.hybrid)
+ toggleSet(w.n,1,0);openFinishModal(w.n)
+ assert.equal(dom['bike-finish'].hidden,i%3===1)
+ if(w.bike)dom['bike-min'].value='15'
+ await confirmFinish()
+ if(i===0){toggleDone(w.n);openFinishModal(w.n);dom['bike-min'].value='16';await confirmFinish()}
+}
+assert.equal(state.cardioLog.length,16);assert.equal(state.cardioLog[0].duration,16)
+assert(cycleExpired());console.log('hybrid cycle and bike log ok')
 process.exit()
 })().catch(e=>{console.error(e.stack.slice(0,420));process.exit(1)})
 }

@@ -1101,6 +1101,12 @@ summary{cursor:pointer}
     </div>
     <div style="font-size:var(--t-xs);font-weight:600;color:var(--text);margin-bottom:8px">Упражнения:</div>
     <div class="finish-ex-list" id="finish-ex-list"></div>
+    <div id="bike-finish" hidden style="margin:12px 0">
+      <p id="bike-guide" class="cy-guide"></p>
+      <label class="u-label" for="bike-min">Сколько минут на велосипеде сделал</label>
+      <input id="bike-min" class="input" type="number" inputmode="numeric" min="1" max="600" placeholder="Если пропустил, оставь пустым">
+      <small>Минуты сохранятся в «Кардио». Повторно вносить не нужно.</small>
+    </div>
     <button class="btn-finish" onclick="confirmFinish()">Сохранить и завершить</button>
     <button class="btn-finish-cancel" onclick="closeFinishModal()">Отмена</button>
   </div>
@@ -1913,6 +1919,64 @@ const CYCLE_NOTES=[
 ];
 // Pinning keeps the program visible. Only cycleBegin records a start.
 const CYCLE_ID='strength-8-manual';
+// The preview stays local until pinning. Existing cycles retain their original variant.
+let variantPreview='hybrid';
+function hybridMode(){
+  return (cycleStartKey()||state.pinnedProgram?.id===CYCLE_ID)
+    ? state.cycleVariant==='hybrid' : variantPreview==='hybrid';
+}
+function choosePreview(v){
+  if(cyclePinned()||cycleStartKey())return;
+  variantPreview=v;cycleSelected=0;renderCycle(true);
+}
+function programTitle(){return hybridMode()?'Гибридный атлет':'Сила и выносливость'}
+function hybridDay(i){
+  const w=cycleWeek(i), light=cycleLight(i), b=w%2, advanced=w>=4&&!light;
+  const cue='Оставь 2–3 повтора в запасе. При дискомфорте пропусти навык.';
+  if(i%3===0)return ['Присед и жим',
+    advanced?['Высокие подтягивания',2,2,'Без раскачки. Если нет чистой тяги, оставь лопаточные.']:['Лопаточные подтягивания',5,2,'Прямые руки, плечи от ушей.'],
+    [['Присед со штангой',5,3],['Жим лёжа',5,3],['Тяга Т-грифа с упором',8,3],
+    ['Сгибания ног в тренажёре',10,3],['Разведение гантелей в стороны',12,3],
+    [b?'Мёртвый жук':'Жим Палоффа в блоке',10,2,'На каждую сторону']]];
+  if(i%3===1)return ['Трэп-гриф и баланс',
+    advanced?['Перенос веса в упоре уголком',4,2,'Стопы на полу. По 4 на сторону, обе ладони на опоре.']:['Упор уголком','20с',2,'Стопы на полу, ладони на устойчивой опоре. Без опоры на голову.'],
+    [['Тяга с трэп-грифом',5,3,'Начни с лёгкого веса. При отсутствии грифа подойдёт ягодичный мост 8×3.'],
+    ['Подтягивания',5,3,'Чистые повторы. Указывай только добавочный вес. При необходимости используй помощь.'],
+    ['Жим гантелей на наклонной скамье',8,3],
+    ['Зашагивания на платформу',8,3,'На каждую ногу. Невысокая ступень, плавный спуск.'],
+    [b?'Обратная разводка в блоке':'Обратная бабочка',12,2],['Боковая планка','25с',2,'На обе стороны']]];
+  return ['Силовая выносливость и переносы',
+    ['Отжимания уголком',advanced?5:3,2,'Ладони на устойчивой скамье, стопы на полу. Без опоры на голову. '+cue],
+    [[b?'Жим ногами':'Присед с гантелью до скамьи',10,3],
+    ['Жим лёжа',8,3,'Легче первого дня. Сделай прямые подходы до круга.'],
+    ['Тяга горизонтального блока',10,3],['Ягодичный мост',10,3],
+    b?['Перенос гантели в одной руке','25м',3,'На каждую сторону']:['Фермерская прогулка','30м',3,'Укажи вес одной гантели'],
+    ['Подъём на носки стоя',15,2]]];
+}
+function bikePlan(i){
+  const w=cycleWeek(i),day=i%3;
+  if(day===1)return '';
+  const mins=[15,20,25,15,25,30,30,15][w];
+  if(day===0)return 'После силовой части — вело '+mins+' мин в разговорном темпе.'+([0,6].includes(w)?' Запиши в заметки дистанцию за первые 15 минут. На 1-й и 7-й неделях сравни её на одном тренажёре при похожем усилии.':'');
+  const n=[0,4,5,0,5,6,6,0][w];
+  if(!n)return 'В конце — 10 мин лёгкого вело.';
+  return 'Вело '+(8+2*n)+' мин. 5 мин легко, затем '+n+' раундов по 30 с бодро и 90 с легко, заминка 3 мин. Без спринта. Если устал, крути ровно.';
+}
+function hybridGuide(i){
+  const w=cycleWeek(i);
+  return [
+    'Подбери вес с запасом 3 повтора. Запиши рабочие веса и усилие для сравнения.',
+    'Сохрани рабочие веса. Первый раз попробуй короткие ускорения в третий день.',
+    'Сохрани вес базовых движений. В части вспомогательных упражнений добавлен повтор.',
+    'Разгрузка. Снизь вес на 10–15% от обычного, выполняй меньше подходов.',
+    'Верни рабочие веса третьей недели. Усложняй навык только при уверенной технике.',
+    'Держи вес стабильным. Прибавь только в продолжительности кардио.',
+    'Сравни присед, жим и тягу с первой неделей при тех же весах и повторах. Оцени запас.',
+    'Разгрузка. Снизь вес на 10–15% и сравни записи недель 1 и 7. Максимум не проверяй.'
+  ][w]+' '+(i%3===2?'После жима чередуй тягу блока, мост и переносы. '+(cycleLight(i)?'Два круга. ':'Три круга. ')+'Отдыхай по необходимости, без гонки. ':'')+
+  (bikePlan(i)||'На зашагиваниях удерживай равновесие в верхней точке. Сегодня без кардио.');
+}
+
 function cycleStartKey(){return state.strength8Start||'';}
 function cycleOffset(days){
   const d=cycleStartKey()?new Date(cycleStartKey()+'T12:00:00'):new Date();
@@ -1942,7 +2006,7 @@ function cycleLog(i){
 }
 function cycleWeek(i){return Math.floor(i/3);}
 function cycleLight(i){return cycleWeek(i)%4===3;}
-function cycleLabel(i){return cycleLight(i)?'Объём · разгрузка':cycleWeek(i)%2?'Объём':'Сила';}
+function cycleLabel(i,hybrid=hybridMode()){if(hybrid)return cycleLight(i)?'Разгрузка':['Сила','Баланс','Выносливость'][i%3];return cycleLight(i)?'Объём · разгрузка':cycleWeek(i)%2?'Объём':'Сила';}
 function runOf(w){return w?.runId||'initial'}
 function sameRun(w){return !!w?.cycleDate&&runOf(w)===(state.runId||'initial')}
 function skipped(i){return !!state.skipSlots?.includes(i)}
@@ -2010,6 +2074,7 @@ function cycleBegin(){
 }
 function cyclePin(){
   if(!hasWeeks(state)||cyclePinned()||cycleExpired())return;
+  if(!cycleStartKey())state.cycleVariant=hybridMode()?'hybrid':'classic';
   state.pinnedProgram={id:CYCLE_ID};
   closeTmplModal();
   cycleSelected=null;
@@ -2018,6 +2083,7 @@ function cyclePin(){
 }
 function cycleUnpin(){
   if(!cyclePinned()||!confirm('Открепить программу? Все начатые и выполненные занятия останутся в дневнике.'))return;
+  variantPreview=hybridMode()?'hybrid':'classic';
   delete state.pinnedProgram;
   cycleSelected=null;
   saveToFirebase();
@@ -2031,18 +2097,19 @@ function cycleCurrentWeek(){
   return [0,1,2].map(d=>cycleLog(week*3+d));
 }
 function cycleBuild(i){
-  const [title,skill,items,optional=[]]=CYCLE_DAYS[i%6];
+  const [title,skill,items,optional=[]]=hybridMode()?hybridDay(i):CYCLE_DAYS[i%6];
   const week=cycleWeek(i), light=cycleLight(i);
   function exercise([name,r,s,cue=''],kind){
     const timed=typeof r==='string';
     if(light)s=Math.max(1,s-1);
-    if([2,4,5,6].includes(week)&&kind==='work'&&!timed&&r>=8&&r<15&&name!=='Присед со штангой')r++;
+    if((!hybridMode()||!['Жим лёжа','Жим гантелей на наклонной скамье','Зашагивания на платформу'].includes(name))&&[2,4,5,6].includes(week)&&kind==='work'&&!timed&&r>=8&&r<15&&name!=='Присед со штангой')r++;
     return {name:canonName(name),plan:timed?s+'×'+r:r+'×'+s,kg:'',sets:'',setsDone:[],pr:false,
       opt:kind==='opt',skill:kind==='skill',cue,cycleName:canonName(name)};
   }
   const session={title,runId:state.runId||'initial',cycleSlot:i,cycleDate:cycleKey(i),type:'Цикл 8',done:false,date:cycleStartKey()?fmtDate(cycleDate(i)):'',note:'',
     exercises:[exercise(skill,'skill'),...items.map(r=>exercise(r,'work')),
       ...(!light?optional.map(n=>exercise([n,12,2],'opt')):[])]};
+  if(hybridMode()){session.hybrid=true;session.guide=hybridGuide(i);session.bike=bikePlan(i)}
   for(const rule of state.substitutions||[]){
     if(i<=rule.after)continue;
     const ex=session.exercises.find(e=>e.cycleName===rule.from);
@@ -2067,21 +2134,30 @@ function cycleHint(w,ex){
   if(i<0)return null;
   const name=ex.name, light=cycleLight(i);
   // Compare only equivalent days. Never borrow a conventional deadlift for the trap bar.
-  for(let k=i-6;k>=0;k-=6){
+  const gap=hybridMode()?3:6;
+  for(let k=i-gap;k>=0;k-=gap){
     const old=cycleLog(k);
     if(!old?.done||cycleLight(k))continue;
     const prev=old.exercises.find(e=>e.name===name);
+    if(hybridMode()&&!prev)continue;
     if(!prev?.setsDone?.length||prev.effort==='3')return null;
     const rows=performed(prev),kg=Number(rows.at(-1)?.kg);
     if(!(kg>0))return null;
     const complete=rows.length>=countSets(prev.plan)&&rows.every(x=>x.r>=defaultReps(prev));
     const step=exStep(name);
+    if(hybridMode()&&cycleWeek(i)===6&&['Присед со штангой','Жим лёжа','Тяга с трэп-грифом'].includes(name)){
+      const first=cycleLog(i%3);
+      const ref=first?.exercises.find(e=>e.name===name);
+      const base=ref&&Number(performed(ref).at(-1)?.kg);
+      if(first?.done&&base>0&&ref.effort!=='3'&&base<=kg)return {kg:base,why:'сравни с первой неделей при том же весе'};
+    }
     if(light)return {kg:floorTo(kg*.9,step)||r1(kg*.9),why:'разгрузка'};
     if(!complete||prev.effort==='2')return {kg,why:'повтори вес, прибавка не нужна'};
-    if(prev.effort==='0'&&[4,6].includes(cycleWeek(i)))return {kg:kg+step,why:'прошлый раз легко · прибавка по желанию'};
+    if(!hybridMode()&&prev.effort==='0'&&[4,6].includes(cycleWeek(i)))return {kg:kg+step,why:'прошлый раз легко · прибавка по желанию'};
     return {kg,why:'последний рабочий подход'};
   }
   // Estimate the first prescription on-device from completed sets in the month before the cycle.
+  if(hybridMode())return null;
   const factors={'Присед со штангой':parseReps(ex.plan)===5?1:.88,'Жим лёжа':parseReps(ex.plan)===5?1:.88,
     'Тяга Т-грифа с упором':1,'Сгибания ног в тренажёре':.86,'Тяга вертикального блока':.86,
     'Жим в хаммере на наклонной лавке':.85};
@@ -2097,7 +2173,9 @@ function cycleHint(w,ex){
   }
   return null;
 }
-function cycleHelp(i){
+function cycleHelp(i,record){
+  if(record?.guide)return esc(record.guide);
+  if(!record&&hybridMode())return hybridGuide(i);
   return CYCLE_NOTES[cycleWeek(i)]+(i%3===2?(cycleLight(i)?' Лёгкое кардио по желанию.':i%6===5?
     ' Вело по желанию — 4 раза по 30 с бодро и 90 с легко.':' По желанию 10–15 минут лёгкого вело.'):'');
 }
@@ -2112,21 +2190,25 @@ function cyclePanel(completed){
   if(cycleExpired())return `<div class="cy-head"><b>Цикл завершён · ${completed}/24</b><small>Все записи сохранены в истории</small><button class="dz-go" onclick="programAction('again')">Подготовить новый цикл</button></div>`;
   if(state.pauseDay&&cyclePinned())return `<div class="cy-head"><b>Программа на паузе</b><small>После возобновления даты сдвинутся на время паузы.</small><button class="dz-go" onclick="programAction('pause')">Продолжить программу</button></div>`;
   if(!cyclePinned())return `<div class="cy-head">
-    <b>Сила и выносливость</b>
+    ${!cycleStartKey()?`<div class="cy-pick" style="margin:0" aria-label="Программа">
+      <button aria-pressed="${hybridMode()}" onclick="choosePreview('hybrid')">Гибридный атлет</button>
+      <button aria-pressed="${!hybridMode()}" onclick="choosePreview('classic')">Сила и выносливость</button></div>`:''}
+    ${hybridMode()?'<small>Силовая база, баланс и переносы · два велоблока в неделю · навыки по желанию</small>':''}
+    <b>${programTitle()}</b>
     <small>24 тренировки · 3 раза в неделю · разгрузка на 4-й и 8-й неделях</small>
     <small>${cycleStartKey()?'Календарь сохранён. Дата старта не изменится.':'Старт вручную. Можно выбрать сейчас и начать позже.'}</small>
     <button class="dz-go" onclick="cyclePin()">${cycleStartKey()?'Закрепить снова':'Выбрать программу на 8 недель'}</button></div>`;
   if(!cycleStartKey())return `<div class="cy-head">
     <small class="cy-state">Закреплено · ещё не начато</small>
-    <b>Сила и выносливость</b>
+    <b>${programTitle()}</b>
     <small>Нажми в день первой тренировки. Откроется «Присед и жим» и начнётся отсчёт 8 недель.</small>
     <button class="dz-go" onclick="cycleBegin()">Начать программу</button></div>`;
   const j=cycleNext(),log=cycleLog(j),week=cycleWeek(j);
-  const title=log?.title||CYCLE_DAYS[j%6][0];
+  const title=log?.title||cycleBuild(j).title;
   const track=Array.from({length:24},(_,n)=>'<i class="'+(cycleLog(n)?.done?'filled':'')+'"></i>').join('');
   const current=log&&state.active===log.n;
   return `<div class="cy-head">
-    <small class="cy-state">План до ${fmtDate(cycleOffset(55+shiftFor(23)))} · ${completed}/24</small>
+    <small class="cy-state">${programTitle()} · план до ${fmtDate(cycleOffset(55+shiftFor(23)))} · ${completed}/24</small>
     <div class="cy-track" aria-hidden="true">${track}</div>
     ${!log&&cycleKey(j)<today?'<small>Плановая дата прошла. Если начнёшь сегодня, следующие тренировки сдвинутся на столько же дней.</small>':''}
     ${completed===24?'<b>Все 24 тренировки выполнены</b>':log?.done?'<b>Плановые даты прошли</b><small>Пропущенные дни доступны в календаре.</small>':
@@ -2161,7 +2243,8 @@ function renderCycle(open=false){
       <div class="cy-pick">${buttons(8,week,0,(j,n)=>n+1)}</div>
       <div class="cy-pick">${buttons(3,i%3,week*3,j=>(cycleLog(j)?.done?'✓ ':skipped(j)?'– ':'')+day(j))}</div>
       <b>Неделя ${week+1} · ${esc(w.title)}</b>
-      <p>${cycleHelp(i)}</p>
+      <p>${cycleHelp(i,w)}</p>
+      ${w.hybrid?'<p>Подбери вес по разминке с запасом 2–3 повтора. Навык можно пропустить. Если движение вызывает боль, остановись.</p>':''}
       <div class="cy-label">${cycleCount(w)} рабочих подходов · повторы × подходы</div>
       ${w.exercises.map(e=>{
         const kg=Number(e.kg)||cycleHint(w,e)?.kg;
@@ -3105,7 +3188,7 @@ function renderDiary(){
     : section('Упражнения',info);
 
   const ci=cycleIndex(w);
-  const stageChip=ci>=0?`<span class="dz-chip stage">Неделя ${cycleWeek(ci)+1}/8 · ${cycleLabel(ci)}</span>`:off?'<span class="dz-chip off">Вне плана</span>':waveInfo?`<span class="dz-chip stage${waveInfo.stage.deload?' deload':(!waveInfo.stage.heavy?' mid':'')}">${waveInfo.stage.label}${waveInfo.stage.heavy||waveInfo.stage.volume?' · '+waveInfo.stage.order+' из 2':''}</span>`:'';
+  const stageChip=ci>=0?`<span class="dz-chip stage">Неделя ${cycleWeek(ci)+1}/8 · ${cycleLabel(ci,!!w.hybrid)}</span>`:off?'<span class="dz-chip off">Вне плана</span>':waveInfo?`<span class="dz-chip stage${waveInfo.stage.deload?' deload':(!waveInfo.stage.heavy?' mid':'')}">${waveInfo.stage.label}${waveInfo.stage.heavy||waveInfo.stage.volume?' · '+waveInfo.stage.order+' из 2':''}</span>`:'';
   const statusChip=ci>=0&&!isDone?'<span class="dz-chip now">В работе</span>':isDone?'<span class="dz-chip done">Выполнена</span>':off?'<span class="dz-chip">Идёт</span>':(isCurrent?'<span class="dz-chip now">Сегодня по плану</span>':'<span class="dz-chip">Предстоит</span>');
   const extraInfo=isDone?[w.duration?w.duration+' мин':'',w.pulse?'пульс '+w.pulse:'',w.kcal?w.kcal+' ккал':''].filter(Boolean).join(' · '):'';
 
@@ -3126,7 +3209,7 @@ function renderDiary(){
         <div class="dz-date">${weekDay(w)}${w.date?' · '+esc(w.date):''} · ${off?'вне плана':'тренировка '+wNo}</div>
         <div class="dz-title">${esc(off?(w.title||'Своя тренировка'):dayTitle(w,wNo))}</div>
         <div class="dz-chips">${stageChip}${statusChip}</div>
-        ${ci>=0?`<div class="cy-guide">План на ${fmtDate(new Date(w.cycleDate+'T12:00:00'))} · ${cycleCount(w)} рабочих подходов. ${cycleHelp(ci)}</div>`:''}
+        ${ci>=0?`<div class="cy-guide">План на ${fmtDate(new Date(w.cycleDate+'T12:00:00'))} · ${cycleCount(w)} рабочих подходов. ${cycleHelp(ci,w)}</div>`:''}
         ${extraInfo?`<div class="dz-meta">${extraInfo}</div>`:''}
         ${off?'<div class="dz-meta">Не влияет на волну, планы и рекорды. Веса для сравнения — из последних плановых тренировок.</div>':''}
       </div>
@@ -3479,6 +3562,9 @@ window.openFinishModal=function(wn){
   finishWeekN=wn;
   const w=getWeek(wn);if(!w)return;
 
+  document.getElementById('bike-finish').hidden=!w.bike;
+  document.getElementById('bike-guide').textContent=w.bike||'';
+  document.getElementById('bike-min').value=(state.cardioLog||[]).find(x=>x.bikeId&&x.bikeId===w.bikeId)?.duration||'';
   // Calculate duration
   const now=new Date();
   const duration=w.startedAt?Math.round((now-new Date(w.startedAt))/60000):0;
@@ -3533,6 +3619,23 @@ window.confirmFinish=async function(){
   viewRecord=null;const w=getWeek(finishWeekN);
   if(w){
     if(!w.exercises.some(e=>e.setsDone?.length)&&!confirm('Нет отмеченных подходов. Завершить занятие без них?'))return;
+    if(w.bike){
+      const input=document.getElementById('bike-min');
+      if(!input.reportValidity())return;
+      const duration=Number(input.value);
+      const prior=w.bikeId&&(state.cardioLog||[]).find(x=>x.bikeId===w.bikeId);
+      if(prior&&!duration){
+        if(!confirm('Убрать связанную запись вело из кардио?'))return;
+        state.cardioLog=state.cardioLog.filter(x=>x!==prior);delete w.bikeId;
+      }else if(prior)prior.duration=duration;
+      else if(duration){
+        state.cardioLog??=[];
+        let when=new Date();
+        while(state.cardioLog.some(x=>x.date===when.toISOString()))when=new Date(when.getTime()+1000);
+        w.bikeId=when.toISOString()+'-'+w.n;
+        state.cardioLog.push({date:when.toISOString(),type:'bike',duration,bikeId:w.bikeId,pulse:0,kcal:0,dist:0});
+      }
+    }
     w.done=true;
     w.date=fmtDate(new Date());
     w.finishedAt=new Date().toISOString();
@@ -3618,6 +3721,7 @@ function renderWo(){
     <div class="wo-rest">${wp?`План ${wp.kg} кг · `:''}отдых ${fmtRest(rest)}</div>
     <div class="wo-sets">${setsEditor(w,ex,woIdx,wp?.kg,true)}</div>
     <div class="wo-rest"><label><input type="checkbox" ${state.autoRest!==false?'checked':''} onchange="state.autoRest=this.checked;scheduleSave()"> Отдых после подхода</label></div>
+    ${w.hybrid?`<div class="wo-rest">${esc(w.guide)}</div>`:''}
     <button class="btn" onclick="closeWorkoutMode();openFinishModal(${w.n})">Завершить тренировку</button>
     ${lockHint}`;
 
@@ -3798,7 +3902,7 @@ const TEMPLATES=[];
 
 window.openTmplModal=function(){
   document.getElementById('program-selector').innerHTML=hasWeeks(state)&&!cyclePinned()&&!cycleExpired()?
-    '<button class="dz-go cy-choose" onclick="cyclePin()">Сила и выносливость · выбрать на 8 недель</button>':'';
+    '<button class="dz-go cy-choose" onclick="cyclePin()">'+programTitle()+' · выбрать на 8 недель</button>':'';
   const custom=(state.customTemplates||[]).map((t,i)=>({id:'custom_'+i,label:t.label,exercises:t.exercises}));
   const el=document.getElementById('tmpl-list');
   if(!custom.length){
@@ -4362,7 +4466,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.0 · подходы и программа';
+const BUILD='2.1 · Гибридный атлет';
 async function renderBuild(){
   const el=document.getElementById('build-info');if(!el)return;
   let cacheTxt='нет (обычная вкладка)';
