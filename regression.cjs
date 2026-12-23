@@ -21,7 +21,15 @@ const before=structuredClone(state.weeks)
 assert(hybridMode())
 for(let i=0;i<24;i++){
  const w=cycleBuild(i)
- assert.equal(cycleCount(w),[17,16,17][i%3]-(cycleLight(i)?6:0))
+ assert.equal(cycleCount(w),[20,18,17][i%3]-(cycleLight(i)?6:0))
+ if(!cycleLight(i)){
+   const plans=w.exercises.slice(1,4).map(x=>x.plan)
+   if(i%3===0)assert.deepEqual(plans.slice(0,2),['5×4','5×4'])
+   if(i%3===1)assert.deepEqual(plans.slice(0,2),['5×4','6×4'])
+   if(i%3===2)assert.equal(plans[1],'8×3')
+ }
+ if(i===0)assert(w.bike.includes('20 мин'))
+ if(i===2)assert(w.bike.includes('15 мин'))
  assert.equal(!!w.bike,i%3!==1)
  assert.equal(w.exercises.filter(x=>x.skill).length,1)
  if(cycleLight(i))assert(!w.guide.includes('раундов'))
@@ -88,6 +96,16 @@ assert(hybridMode());cycleBegin()
 for(let i=0;i<24;i++){
  now=cycleKey(i)+'T10:00:00Z';cycleStart(i)
  const w=cycleLog(i);assert(w.hybrid)
+ if(i===3){
+   const prev=cycleLog(0).exercises[1],backup=structuredClone(prev)
+   Object.assign(prev,{kg:'80',setsDone:[0,1,2,3],actual:{},effort:'0'})
+   assert.equal(cycleHint(w,w.exercises[1]).kg,80+exStep(prev.name))
+   prev.setsDone.pop()
+   assert.equal(cycleHint(w,w.exercises[1]).kg,80)
+   prev.effort='3'
+   assert.equal(cycleHint(w,w.exercises[1]),null)
+   cycleLog(0).exercises[1]=backup
+ }
  toggleSet(w.n,1,0);openFinishModal(w.n)
  assert.equal(dom['bike-finish'].hidden,i%3===1)
  if(w.bike)dom['bike-min'].value='15'
