@@ -19,6 +19,28 @@ Object.defineProperty(navigator,'onLine',{value:false,writable:true,configurable
 currentUser={uid:'test'};store.vl_test=JSON.stringify(fixture);await loadFromFirebase()
 const before=structuredClone(state.weeks)
 assert(hybridMode())
+{
+ const day=cycleBuild(0),second=cycleBuild(1),third=cycleBuild(2)
+ assert.equal(cycleHint(day,day.exercises[1]).kg,60)
+ assert.equal(cycleHint(second,second.exercises[1]),null)
+ assert.equal(loadKind(second.exercises[2]),'body')
+ assert.equal(loadKind(second.exercises.at(-1)),'time')
+ assert.equal(unitOf(third.exercises[5]),'м')
+ assert.equal(defaultReps(third.exercises[5]),30)
+ assert.equal(loadKind({name:'Планка'}),'time')
+ assert.equal(woSetsCount({name:'Планка'}),3)
+ assert(!setsEditor({n:1},second.exercises[2],2,10).includes('Подход 1, кг'))
+ assert(!setsEditor({n:1},second.exercises.at(-1),6,10,true).includes('Подход 1, кг'))
+ const assisted={name:'Подтягивания в гравитроне',kg:'35',plan:'6×4',setsDone:[0,1]}
+ assert.equal(loadKind(assisted),'assist')
+ assert.equal(workKg(assisted)+topKg(assisted)+exE1rm(assisted),0)
+ assert.equal(performed(assisted)[0].kg,'35')
+ const extra={...assisted,name:'Подтягивания',kg:'5'}
+ assert.equal(loadKind(extra),'extra')
+ assert.equal(workKg(extra),60)
+ assert.equal(workKg({...third.exercises[5],kg:'10',setsDone:[0]}),0)
+ console.log('load types, bodyweight, assistance, units and personal preview ok')
+}
 for(let i=0;i<24;i++){
  const w=cycleBuild(i)
  assert.equal(cycleCount(w),[20,18,17][i%3]-(cycleLight(i)?6:0))
@@ -96,6 +118,18 @@ assert(hybridMode());cycleBegin()
 for(let i=0;i<24;i++){
  now=cycleKey(i)+'T10:00:00Z';cycleStart(i)
  const w=cycleLog(i);assert(w.hybrid)
+ if(i===1){
+   setLoadKind(w.n,2,'assist')
+   editSet(w.n,2,0,'kg','30')
+   toggleSet(w.n,2,0)
+   assert.equal(workKg(w.exercises[2]),0)
+ }
+ if(i===4){
+   assert.equal(loadKind(w.exercises[2]),'assist')
+   assert.equal(cycleHint(w,w.exercises[2]).kg,30)
+   setLoadKind(w.n,2,'body')
+   assert.equal(cycleHint(w,w.exercises[2]),null)
+ }
  if(i===3){
    const prev=cycleLog(0).exercises[1],backup=structuredClone(prev)
    Object.assign(prev,{kg:'80',setsDone:[0,1,2,3],actual:{},effort:'0'})

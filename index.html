@@ -905,6 +905,12 @@ body.dark #cycle .leave-run{color:#ffb4ad;background:#412628}
 #top-panel.other-page #tabs{display:none}
 #top-panel #tabs{margin:0 12px 9px}
 html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bottom:calc(var(--nav-h,64px) + 12px + env(safe-area-inset-bottom))}
+#cycle .cy-row small{display:block;color:var(--text2);font-size:12px;margin-top:3px}
+#cycle .cy-row b{white-space:normal;flex-shrink:0;max-width:45%;text-align:right}
+.setline.no-load{grid-template-columns:32px minmax(0,1fr) 48px}
+.load-type{display:flex;align-items:center;justify-content:space-between;gap:8px;font-size:14px;font-weight:600;margin:10px 0}
+.load-type select{font:inherit;border:1px solid var(--border);border-radius:11px;background:var(--input-bg);color:var(--text);min-height:44px;max-width:65%;padding:5px}
+.load-type select:disabled{opacity:.85}
 </style>
 </head>
 <body>
@@ -1331,7 +1337,7 @@ const alternativesMap={
   'Тяга к подбородку':['Подъём гантелей через стороны','Тяга гантелей к подбородку'],
   'Фермерская прогулка':['Удержание гантелей стоя','Прогулка с гантелями'],
 };
-const PRESET_EX=["Присед со штангой","Становая тяга","Жим лёжа","Тяга штанги в наклоне","Тяга верхнего блока","Жим гантелей на наклонной скамье","Обратная разводка в блоке","Сгибания ног в тренажёре","Разгибания на трицепс","Подъём ног лёжа","Румынская тяга","Разгибания ног","Отжимания на брусьях","Разводка гантелей лёжа","Тяга в хаммере одной рукой","Тяга к подбородку","Фермерская прогулка","Разводка гантелей стоя","Подъём на бицепс","Планка","Жим ногами","Ягодичный мостик","Молотки на бицепс","Французский жим","Скручивания","Подтягивания","Велосипед","Подъём ног в висе"];
+const PRESET_EX=['Подтягивания в гравитроне','Планка','Фермерская прогулка',"Присед со штангой","Становая тяга","Жим лёжа","Тяга штанги в наклоне","Тяга верхнего блока","Жим гантелей на наклонной скамье","Обратная разводка в блоке","Сгибания ног в тренажёре","Разгибания на трицепс","Подъём ног лёжа","Румынская тяга","Разгибания ног","Отжимания на брусьях","Разводка гантелей лёжа","Тяга в хаммере одной рукой","Тяга к подбородку","Фермерская прогулка","Разводка гантелей стоя","Подъём на бицепс","Планка","Жим ногами","Ягодичный мостик","Молотки на бицепс","Французский жим","Скручивания","Подтягивания","Велосипед","Подъём ног в висе"];
 const DEF_EX=[["Присед со штангой","Жим лёжа","Тяга штанги в наклоне","Разводка гантелей стоя","Подъём на бицепс","Планка"],["Становая тяга","Тяга верхнего блока","Жим гантелей на наклонной скамье","Обратная разводка в блоке","Сгибания ног в тренажёре","Разгибания на трицепс","Подъём ног лёжа"],["Румынская тяга","Разгибания ног","Отжимания на брусьях","Разводка гантелей лёжа","Тяга в хаммере одной рукой","Тяга к подбородку","Фермерская прогулка"]];
 const PLAN=[["1","85 кг","105 кг","90 кг",""],["2","85 кг","110 кг","95 кг",""],["3","90 кг","115 кг","100 кг",""],["4","95 кг","120 кг","105 кг","pr"],["5+","100 кг","122.5 кг","107.5 кг","pr"]];
 
@@ -1413,7 +1419,7 @@ function e1rm(kg,reps){
   if(reps>15)return 0; // за 15 повторами формула врёт
   return Math.round(kg*(1+reps/30)*10)/10;
 }
-function exE1rm(ex){return unitOf(ex)==='повт.'?Math.max(0,...performed(ex).map(x=>e1rm(x.kg,x.r))):0}
+function exE1rm(ex){return loadKind(ex)==='weight'&&unitOf(ex)==='повт.'?Math.max(0,...performed(ex).map(x=>e1rm(x.kg,x.r))):0}
 
 // ФАЗА 2 — волна по неделям: две тяжёлые, одна средняя, и снова по кругу.
 // Схема подходов на обеих ступенях одна (5×5), меняется только вес:
@@ -2239,6 +2245,18 @@ function cycleBuild(i){
     const ex=session.exercises.find(e=>e.cycleName===rule.from);
     if(ex){ex.name=rule.to;ex.plan=rule.plan;ex.cue='';}
   }
+  if(session.hybrid&&cycleStartKey()){
+    for(const ex of session.exercises){
+      for(let j=i-3;j>=0;j-=3){
+        const prev=cycleLog(j);
+        if(!prev?.done)continue;
+        const old=prev.exercises.find(a=>a.name===ex.name&&a.setsDone?.length);
+        if(!old)continue;
+        if(old.loadKind&&unitOf(old)===unitOf(ex))ex.loadKind=old.loadKind;
+        break;
+      }
+    }
+  }
   return session;
 }
 function cycleCount(w){return w.exercises.reduce((s,e)=>s+(e.opt||e.skill?0:countSets(e.sets||e.plan)),0);}
@@ -2252,7 +2270,102 @@ function lastDiscomfort(w,ex){
   }
   return false;
 }
+// Select the logging unit before interpreting any load. Old records keep their values.
+function loadKind(e){
+
+  const name=normName(e.name);
+  if(unitOf(e)==='с')return 'time';
+  if(unitOf(e)==='м')return 'carry';
+  if(['weight','body','extra','assist'].includes(e.loadKind))return e.loadKind;
+  if(/гравитрон|противовес/.test(name))return 'assist';
+  if(/подтягиван|отжиман|брусь|мертвый жук|^ягодичный мост$|выход силой|зашагиван|перенос веса в упоре|собственн.*вес/.test(name)&&!/(тренажер|гантел|штанг)/.test(name)){
+    return /отягощ|доп вес|с весом|с блином/.test(name)||Number(e.kg)>0||Object.values(e.actual||{}).some(x=>Number(x?.kg)>0)?'extra':'body';
+  }
+  return 'weight';
+}
+function hasLoad(e){return !['body','time'].includes(loadKind(e))}
+function loadLabel(e){
+  const k=loadKind(e);
+  if(k==='assist')return 'Противовес, кг';
+  if(k==='extra')return 'Дополнительный вес, кг';
+  if(/гантел|фермер/i.test(e.name))return 'Одна гантель, кг';
+  return 'Вес следующих подходов, кг';
+}
+function loadText(e,kg){
+  const k=loadKind(e);
+  if(k==='body')return 'Свой вес';
+  if(k==='time')return '';
+  if(!Number(kg))return k==='extra'?'Свой вес':k==='assist'?'Противовес':'';
+  return (k==='extra'?'+':k==='assist'?'Помощь ':'')+Number(kg)+' кг';
+}
+function kindPicker(w,e,i){
+  const k=loadKind(e);
+  if(k==='time')return '<div class="cy-guide">Фиксируй время в секундах.</div>';
+  if(k==='carry')return '<div class="cy-guide">Запиши вес и метры за подход.</div>';
+  const labels={weight:'Рабочий вес',body:'Свой вес',extra:'Свой вес + кг',assist:'Гравитрон'};
+  const locked=!!(e.setsDone?.length||e.warm?.some(a=>a.done));
+  return '<label class="load-type">Нагрузка<select aria-label="Тип нагрузки" onchange="setLoadKind('+w.n+','+i+',this.value)" '+(locked?'disabled':'')+'>'+
+    Object.entries(labels).map(([v,l])=>'<option value="'+v+'" '+(v===k?'selected':'')+'>'+l+'</option>').join('')+'</select></label>'+
+    (k==='assist'?'<small>Введи помощь тренажёра. Она не входит в тоннаж и рекорды.</small>':k==='extra'?'<small>Только дополнительный вес, без массы тела.</small>':k==='body'?'<small>Отмечай только повторы.</small>':'');
+}
+function setLoadKind(n,i,k){
+  const e=getWeek(n)?.exercises[i];
+  if(!e||!['body','extra','assist','weight'].includes(k)||e.setsDone?.length||e.warm?.some(a=>a.done))return;
+  e.loadKind=k;e.kg='';
+  for(const a of Object.values(e.actual||{}))if(a)delete a.kg;
+  for(const a of e.warm||[])a.kg='';
+  scheduleSave();if(woActive)renderWo();else renderDiary();
+}
+// Only recent completed sets of the same movement, never personal records embedded in the site.
+function hybridStart(i,ex){
+  if(!['weight','carry'].includes(loadKind(ex)))return null;
+  const end=cycleStartKey()||localDateStr(new Date()),start=localDateStr(cycleOffset(-56));
+  const key=name=>normName(canonName(name)).replace(/^развод(ка)? гантелей стоя$/,'разведение гантелей в стороны');
+  const history=state.weeks.filter(w=>w.done&&w.finishedAt&&(!cycleStartKey()||!sameRun(w)))
+    .sort((a,b)=>String(b.finishedAt).localeCompare(String(a.finishedAt)));
+  for(const w of history){
+    const d=new Date(w.finishedAt);
+    if(isNaN(+d)||localDateStr(d)<start||localDateStr(d)>end)continue;
+    const prev=w.exercises.find(e=>key(e.name)===key(ex.name)&&loadKind(e)===loadKind(ex)&&e.setsDone?.length);
+    if(!prev)continue;
+    if(prev.effort==='3')return null;
+    const rows=performed(prev),need=defaultReps(ex);
+    const values=rows.filter(x=>+x.kg>0&&+x.r>=Math.min(need,5)).map(x=>+x.kg).sort((a,b)=>a-b);
+    if(values.length<2)return null;
+    const ref=values[Math.floor((values.length-1)/2)];
+    const heavy=ex.name==='Присед со штангой'||(ex.name==='Жим лёжа'&&i%3===0);
+    const factor=(heavy?1:0.9)*(prev.effort==='2'||rows.some(x=>x.r<need)?0.9:1);
+    const step=/гантел/i.test(ex.name)?1:exStep(ex.name);
+    const base=floorTo(ref*factor,step);
+    const kg=cycleLight(i)?floorTo(base*.9,step):base;
+    if(kg>0)return {kg,why:(cycleLight(i)?'разгрузка':'старт по дневнику')+' · '+fmtDate(d)+' · уточни по разминке'};
+    return null;
+  }
+  return null;
+}
+function firstLoadCue(ex){
+  if(!['weight','carry'].includes(loadKind(ex)))return '';
+  if(/трэп/i.test(ex.name))return 'Начни с пустого трэп-грифа. Запиши суммарный вес с грифом.';
+  if(/блок|бабочка|тренажёр|жим ногами/i.test(ex.name))return 'Начни с минимального сопротивления тренажёра.';
+  if(/гантел|фермер/i.test(ex.name))return 'Начни разминку с лёгких гантелей. Запиши вес одной.';
+  return 'Подбери вес по разминке с запасом 3 повтора.';
+}
+
 function cycleHint(w,ex){
+  if(!hasLoad(ex)||w.done)return null;
+  if(loadKind(ex)==='assist'){
+    if(!sameRun(w)||lastDiscomfort(w,ex))return null;
+    for(let j=cycleIndex(w)-3;j>=0;j-=3){
+      const prev=cycleLog(j);
+      if(!prev?.done)continue;
+      const old=prev.exercises.find(a=>a.name===ex.name);
+      if(!old)continue;
+      const kg=Number(performed(old).at(-1)?.kg);
+      return loadKind(old)==='assist'&&kg>0?{kg,why:'противовес прошлого занятия'}:null;
+    }
+    return null;
+  }
+  if(w.hybrid&&!w.cycleDate&&!cycleStartKey()&&ex.name===ex.cycleName&&!ex.skill)return hybridStart(cycleIndex(w),ex);
   if(!sameRun(w)||cycleIndex(w)<0||ex.name!==ex.cycleName||ex.skill||ex.opt||lastDiscomfort(w,ex))return null;
   const i=cycleIndex(w);
   if(i<0)return null;
@@ -2264,6 +2377,7 @@ function cycleHint(w,ex){
     if(!old?.done||cycleLight(k))continue;
     const prev=old.exercises.find(e=>e.name===name);
     if(hybridMode()&&!prev)continue;
+    if(prev&&loadKind(prev)!==loadKind(ex))return null;
     if(!prev?.setsDone?.length||prev.effort==='3')return null;
     const rows=performed(prev),kg=Number(rows.at(-1)?.kg);
     if(!(kg>0))return null;
@@ -2280,7 +2394,7 @@ function cycleHint(w,ex){
     return {kg,why:'последний рабочий подход'};
   }
   // Estimate the first prescription on-device from completed sets in the month before the cycle.
-  if(hybridMode())return null;
+  if(hybridMode())return hybridStart(i,ex);
   const factors={'Присед со штангой':parseReps(ex.plan)===5?1:.88,'Жим лёжа':parseReps(ex.plan)===5?1:.88,
     'Тяга Т-грифа с упором':1,'Сгибания ног в тренажёре':.86,'Тяга вертикального блока':.86,
     'Жим в хаммере на наклонной лавке':.85};
@@ -2367,11 +2481,13 @@ function renderCycle(open=false){
       <div class="cy-pick">${buttons(3,i%3,week*3,j=>(cycleLog(j)?.done?'✓ ':skipped(j)?'– ':'')+day(j))}</div>
       <b>Неделя ${week+1} · ${esc(w.title)}</b>
       <p>${cycleHelp(i,w)}</p>
-      ${w.hybrid?'<p>Подбери вес по разминке с запасом 2–3 повтора. Навык можно пропустить. Если движение вызывает боль, остановись.</p>':''}
+      ${w.hybrid?'<p>Вес по дневнику — ориентир. Уточни его по разминке с запасом 2–3 повтора. Для гантелей указан вес одной. Навык можно пропустить. Если движение вызывает боль, остановись.</p>':''}
       <div class="cy-label">${cycleCount(w)} рабочих подходов · повторы × подходы</div>
       ${w.exercises.map(e=>{
-        const kg=Number(e.kg)||cycleHint(w,e)?.kg;
-        return `<div class="cy-row"><span>${e.skill?'Навык · ':e.opt?'По желанию · ':''}${esc(e.name)}</span><b>${kg?kg+' кг · ':''}${esc(e.sets||e.plan)}</b></div>`;
+        const kg=e.kg!==''&&e.kg!=null?Number(e.kg):cycleHint(w,e)?.kg;
+        const prefix=loadText(e,kg)||(w.hybrid&&!kg&&!log?.done&&hasLoad(e)?'По разминке':'');
+        const cue=prefix==='По разминке'&&!lastDiscomfort(w,e)?firstLoadCue(e):'';
+        return `<div class="cy-row"><span>${e.skill?'Навык · ':e.opt?'По желанию · ':''}${esc(e.name)}${cue?'<small>'+esc(cue)+'</small>':''}</span><b>${prefix?prefix+' · ':''}${esc(e.sets||e.plan)}</b></div>`;
       }).join('')}
       <p>Разомни суставы и сделай 2–3 разминочных подхода перед базой. Между тяжёлыми подходами отдыхай 2–3 мин. При боли остановись. Для времени и дистанции первая цифра — подходы.</p>
       ${log?.done||(!state.pauseDay&&cyclePinned()&&cycleStartKey())?`<button class="dz-go" onclick="cycleStart(${i})">${log?(log.done?'Открыть запись':'Продолжить'):'Начать тренировку'} · ${day(i)}</button>`:''}
@@ -2632,6 +2748,7 @@ function repeatWorkout(n){
   const source=getWeek(n);if(!source)return;
   const exercises=source.exercises.map(e=>{
     const item={name:e.name,kg:'',sets:'',plan:schemeOf(e),setsDone:[],pr:false};
+    if(e.loadKind)item.loadKind=e.loadKind;
     if(e.opt)item.opt=true;
     if(e.extraSets)item.extraSets=e.extraSets;
     return item;
@@ -2729,7 +2846,7 @@ function renderStats(){
     <div class="stat-big"><h3>Всего тренировок · ${done.length} <small>(обычных — ${done.length-courses})</small></h3>
     <div class="stat-grid">${summary.map(([n,v])=>`<div class="stat-box"><div class="stat-box-val">${v}</div><div class="stat-box-label">${n}</div></div>`).join('')}</div>
     <div class="loadrow"><span>Суммарный объём</span><b>${Math.round(vol).toLocaleString('ru')} кг</b></div>
-    <p class="u-hint">Сумма записанных весов × повторы. Без веса тела, секунд, метров и разминки.</p>
+    <p class="u-hint">Внешний вес × повторы. Без массы тела, противовеса, секунд, метров и разминки.</p>
     </div><div class="stat-big"><h3>По месяцам</h3>${monthly||'Нет данных'}</div>`;
 }
 function filterExercises(){
@@ -2819,11 +2936,11 @@ function renderTimerUI(){const m=Math.floor(timer.rem/60),s=String(timer.rem%60)
 
 // Рекорд = вес строго больше лучшего для ЭТОГО ЖЕ упражнения во всех предыдущих тренировках
 // Rows are stored only for edited or checked sets. Earlier diaries use kg + setsDone.
-function schemeOf(e){return String(e.sets||e.plan||setsMap[e.name]||'15×3')}
+function schemeOf(e){return String(e.sets||e.plan||(/планк|стойка на руках|упор уголком/i.test(e.name)?'3×30с':/фермерская прогулка|перенос гантел/i.test(e.name)?'3×30м':'')||setsMap[e.name]||'15×3')}
 function unitOf(e){return /[сc]$/i.test(schemeOf(e))?'с':/[мm]$/i.test(schemeOf(e))?'м':'повт.'}
 function defaultReps(e){return unitOf(e)==='повт.'?repsOf(e)||15:parseInt(schemeOf(e).split(/[×x]/)[1])||1}
 function setValue(e,i,kg=''){
-  return {kg:e.actual?.[i]?.kg??(e.kg!==''&&e.kg!=null?e.kg:kg),r:e.actual?.[i]?.r??defaultReps(e)};
+  return {kg:!hasLoad(e)?'':e.actual?.[i]?.kg??(e.kg!==''&&e.kg!=null?e.kg:kg),r:e.actual?.[i]?.r??defaultReps(e)};
 }
 function freezeRows(e){
   if(!e?.setsDone?.length)return;
@@ -2831,8 +2948,8 @@ function freezeRows(e){
   for(const k of e.setsDone)e.actual[k]=setValue(e,k);
 }
 function performed(e){return [...(e.setsDone||[])].sort((a,b)=>a-b).map(i=>setValue(e,i))}
-function topKg(e){return Math.max(0,...performed(e).map(x=>Number(x.kg)||0))}
-function workKg(e){return unitOf(e)==='повт.'?performed(e).reduce((a,x)=>a+Number(x.kg||0)*x.r,0):0}
+function topKg(e){if(!hasLoad(e)||loadKind(e)==='assist')return 0;return Math.max(0,...performed(e).map(x=>Number(x.kg)||0))}
+function workKg(e){return ['weight','extra'].includes(loadKind(e))&&unitOf(e)==='повт.'?performed(e).reduce((a,x)=>a+Number(x.kg||0)*x.r,0):0}
 function sessionKg(w){return w.exercises.reduce((a,e)=>a+workKg(e),0)}
 function startClock(w){
   if(!w.done&&!w.startedAt)w.startedAt=new Date().toISOString();
@@ -2870,14 +2987,16 @@ function warmChange(n,i,k,key,v){
 }
 function setsEditor(w,e,i,hint,wo=false){
   const id=w.n+','+i;
-  const kg=Number(hint)||'';
+  const weighted=hasLoad(e),assist=loadKind(e)==='assist';
+  const kg=weighted?Number(hint)||'':'';
+  const col=assist?'Помощь, кг':loadKind(e)==='extra'?'+ кг':'кг';
   const unit=unitOf(e);
   const lines=Array.from({length:woSetsCount(e)},(_,k)=>{
     const x=setValue(e,k,kg),checked=e.setsDone?.includes(k);
     const kgHint=!checked&&e.actual?.[k]?.kg==null&&!e.kg&&kg;
     const fn=wo?'woToggleSet('+k+')':'toggleSet('+id+','+k+')';
-    return `<div class="setline ${checked?'checked':''}"><span>${k+1}</span>
-      <input aria-label="Подход ${k+1}, кг" type="number" step="0.5" min="0" max="500" inputmode="decimal" placeholder="—" value="${esc(x.kg)}" class="${kgHint?'suggest':''}" oninput="if(this.validity.valid)editSet(${id},${k},'kg',this.value)" onchange="if(!this.validity.valid)this.reportValidity()">
+    return `<div class="setline ${weighted?'':'no-load'} ${checked?'checked':''}"><span>${k+1}</span>
+      ${weighted?`<input ${assist?'required':''} aria-label="Подход ${k+1}, ${col}" type="number" step="0.5" min="${assist?0.5:0}" max="500" inputmode="decimal" placeholder="—" value="${esc(x.kg)}" class="${kgHint?'suggest':''}" oninput="if(this.validity.valid)editSet(${id},${k},'kg',this.value)" onchange="if(!this.validity.valid)this.reportValidity()">`:''}
       <input aria-label="Подход ${k+1}, ${unit}" type="number" min="1" max="9999" required inputmode="numeric" value="${esc(x.r)}" oninput="if(this.validity.valid)editSet(${id},${k},'r',this.value)">
       <button type="button" aria-pressed="${!!checked}" aria-label="Подход ${k+1}" onclick="if(validLine(this))${fn}">${checked?'✓':'○'}</button></div>`
   }).join('');
@@ -2887,8 +3006,8 @@ function setsEditor(w,e,i,hint,wo=false){
     <button onclick="if(validLine(this))warmChange(${id},${k},'done')">${a.done?'✓':'○'}</button></div>`).join('');
   return `<div class="setgroup">
     ${!w.done&&lastDiscomfort(w,e)?'<p>В прошлый раз отметил дискомфорт. Подсказка веса отключена. В дневнике можно заменить упражнение.</p>':''}
-    ${unit==='повт.'?`<div class="settools"><button onclick="addWarm(${id})">+ Разминка</button><span>Отдельно от объёма</span></div>${warm}`:''}
-    <div class="setline legend"><span>№</span><span>кг</span><span>${unit}</span><span>Факт</span></div>
+    ${weighted&&!assist&&unit==='повт.'?`<div class="settools"><button onclick="addWarm(${id})">+ Разминка</button><span>Отдельно от объёма</span></div>${warm}`:''}
+    <div class="setline legend ${weighted?'':'no-load'}"><span>№</span>${weighted?'<span>'+col+'</span>':''}<span>${unit}</span><span>Факт</span></div>
     ${lines}<div class="settools"><button onclick="${wo?'woAddSet()':'addSet('+id+')'}">+ Подход</button>
     <span id="vol-${wo?'wo-':''}${w.n}-${i}">${workKg(e)?r1(workKg(e))+' кг · ':''}${e.setsDone?.length||0} из ${woSetsCount(e)}</span></div>
     ${kg&&!e.kg?'<small>Синим показан план. Галочка подтверждает значения в строке.</small>':''}
@@ -2905,6 +3024,7 @@ function toggleActual(w,i,k,hint){
   if(index<0){
     startClock(w);
     const x=setValue(e,k,hint||'');
+    if(loadKind(e)==='assist'&&!(Number(x.kg)>0))return;
     e.actual[k]=x;e.setsDone.push(k);
     if(x.kg!==''&&x.kg!==undefined)e.kg=String(x.kg);
     if(woActive&&state.autoRest!==false)startTimer(restOf(e));
@@ -3267,9 +3387,9 @@ function renderDiary(){
     }
     const legacyKg=planMap[ex.name]?String(planMap[ex.name]).replace(' кг',''):'';
     const aPlan=w.regular?null:w.cycleDate?cycleHint(w,ex):(!wPlan&&!legacyKg)?getAuxPlan(ex,w):null;
-    const planKg=wPlan?String(wPlan.kg):(legacyKg||(aPlan?String(aPlan.kg):''));
+    const planKg=!hasLoad(ex)?'':loadKind(ex)==='assist'?String(w.cycleDate&&aPlan?.kg||''):wPlan?String(wPlan.kg):(legacyKg||(aPlan?String(aPlan.kg):''));
     const why=(wPlan&&wPlan.why)||(aPlan?aPlan.why:'');
-    const planSets=(wPlan&&wPlan.sets)||ex.plan||planSetsMap[ex.name]||setsMap[ex.name]||'15×3';
+    const planSets=(wPlan&&wPlan.sets)||ex.plan||planSetsMap[ex.name]||schemeOf(ex);
     const planned=countSets(ex.sets||planSets);
     const doneN=(ex.setsDone||[]).length;visibleHints.set(ex,planKg);
     return{ex,i,pr,wPlan,planKg,why,planSets,planned,doneN,complete:planned>0&&doneN>=planned};
@@ -3282,10 +3402,10 @@ function renderDiary(){
     let main,small;
     if(doneN){
       const rows=performed(ex),best=topKg(ex);
-      main=best?best+' кг':unitOf(ex)==='повт.'?doneN+' подх.':Math.max(...rows.map(x=>x.r))+unitOf(ex);
+      main=loadText(ex,rows.at(-1)?.kg)||(unitOf(ex)==='повт.'?doneN+' подх.':Math.max(...rows.map(x=>x.r))+unitOf(ex));
       small=rows.map(x=>x.r).join(' · ')+(unitOf(ex)==='повт.'?' повт.':' '+unitOf(ex));
-    }else if(ex.kg){main=esc(ex.kg);small=esc(ex.sets||planSets);}
-    else if(planKg){main=esc(planKg);small='план · '+esc(planSets);}
+    }else if(ex.kg||loadKind(ex)==='body'){main=loadText(ex,ex.kg)||'—';small=esc(ex.sets||planSets);}
+    else if(planKg){main=loadText(ex,planKg);small='план · '+esc(planSets);}
     else{main=esc(ex.sets||planSets);small='';}
     return `<button type="button" class="xr ${roleClass(ex)}${ex.opt?' opt':''}${complete?' complete':''}" onclick="toggleExOpen(${w.n},${i})">
       <span class="xr-nm">${esc(ex.name)}</span>
@@ -3324,7 +3444,7 @@ function renderDiary(){
       cmp=`<div class="xa-cmp"><span>${prevLabel}: ${prevKg} кг${ex.kg?(onWave?' · другая ступень, не сравниваю':' · другая схема, не сравниваю'):''}</span></div>`;
     }
 
-    const ladder=warmupLadder(ex,parseFloat(ex.kg)||parseFloat(planKg)||0,planSets);
+    const ladder=loadKind(ex)==='weight'?warmupLadder(ex,parseFloat(ex.kg)||parseFloat(planKg)||0,planSets):[];
     const ramp=ladder.length?`<div class="xa-ramp">Разминка: ${ladder.map(([kg,r])=>`<b>${kg}</b>×${r}`).join(' · ')}</div>`:'';
 
     return `<div class="xa ${roleClass(ex)}" id="xa-${w.n}-${i}">
@@ -3335,14 +3455,16 @@ function renderDiary(){
       </div>
       ${ex.cue&&ex.name===ex.cycleName?`<div class="cy-guide">${esc(ex.cue)}</div>`:''}
       <div class="xa-sch"><span>План <b>${esc(planSets)}${planKg?' · '+esc(planKg)+' кг':''}</b></span><span>Отдых <b>${fmtRest(restOf(ex))}</b></span>${ex.swapFrom?`<span>Объёмная неделя: вместо <b>${esc(ex.swapFrom)}</b></span>`:''}</div>
-      <div class="field">
-        <label>Вес следующих подходов, кг</label>
+      ${kindPicker(w,ex,i)}
+      ${w.hybrid&&!w.done&&!planKg&&!ex.kg&&!lastDiscomfort(w,ex)&&firstLoadCue(ex)?'<div class="cy-guide">'+firstLoadCue(ex)+'</div>':''}
+      ${hasLoad(ex)?`<div class="field">
+        <label>${loadLabel(ex)}</label>
         <div class="num-row">
           <button class="num-btn" onclick="changeKg(${w.n},${i},-${exStep(ex.name)})" aria-label="Минус ${exStep(ex.name)} кг">−</button>
           <input class="num-input" type="number" inputmode="decimal" min="0" max="500" step="0.5" placeholder="${planKg?esc(planKg):'кг'}" value="${esc(ex.kg)}" onchange="updateEx(${w.n},${i},'kg',this.value);recheckPR(${w.n},${i})" aria-label="Вес">
           <button class="num-btn" onclick="changeKg(${w.n},${i},${exStep(ex.name)})" aria-label="Плюс ${exStep(ex.name)} кг">+</button>
         </div>
-      </div>
+      </div>`:''}
       ${(planKg||exE1rm(ex))?`<div class="xa-hints">${planKg?`<span class="plan-hint">план: ${esc(planKg)} кг${why?' · '+esc(why):''}</span>`:''}${exE1rm(ex)?`<span class="e1rm">≈1ПМ ${exE1rm(ex)} кг</span>`:''}</div>`:''}
       ${setsEditor(w,ex,i,planKg)}
       <div class="field">
@@ -3547,6 +3669,7 @@ window.updateEx=function(wn,i,f,v){
   // Переименовал замену руками — больше не трогаем это упражнение
   if(f==='name'&&ex.swapFrom){delete ex.swapFrom;delete ex.swapPlan;delete ex.swapPlanTpl;ex.noSwap=true;}
   ex[f]=v;
+  if(f==='name'&&!ex.setsDone?.length){delete ex.loadKind;renderDiary()}
   scheduleSave();
 };
 window.updateWorkoutMeta=function(wn,f,v){
@@ -3790,7 +3913,7 @@ window.openFinishModal=function(wn){
   const exList=w.exercises.map((ex,i)=>{
     const sets=(ex.setsDone||[]).length;
     const isPR=checkPR(wn,i);
-    const val=topKg(ex)?`${topKg(ex)} кг · ${sets}/${woSetsCount(ex)}`:sets>0?`${sets}/${woSetsCount(ex)} подх`:'—';
+    const val=sets&&loadKind(ex)==='assist'?loadText(ex,performed(ex).at(-1).kg)+' · '+sets+'/'+woSetsCount(ex):topKg(ex)?`${topKg(ex)} кг · ${sets}/${woSetsCount(ex)}`:sets>0?`${sets}/${woSetsCount(ex)} подх`:'—';
     return `<div class="finish-ex-item"><span class="finish-ex-name">${esc(ex.name)}</span><span class="finish-ex-val">${val}${isPR?'<span class="finish-ex-pr">ПР</span>':''}</span></div>`;
   }).join('');
   document.getElementById('finish-ex-list').innerHTML=exList;
@@ -3849,7 +3972,7 @@ let wakeLock=null,woWakeOn=true,woLockOn=false,bgAudio=null;
 
 // Сколько подходов запланировано у упражнения
 function woSetsCount(ex){
-  const s=String(ex.sets||ex.plan||setsMap[ex.name]||'15×3');
+  const s=schemeOf(ex);
   const m=s.match(/(\d+)\s*[x×]\s*(\d+)/);
   let c=3;
   if(m)c=/[сcмm]\s*$/i.test(s)?parseInt(m[1]):parseInt(m[2]); // '3×60с' и '3×40м' — первое число это подходы
@@ -3885,10 +4008,10 @@ function renderWo(){
   const w=getWeek(woWeekN);if(!w){closeWorkoutMode();return;}
   const ex=w.exercises[woIdx];if(!ex){closeWorkoutMode();return;}
   const total=woSetsCount(ex),done=(ex.setsDone||[]).length;
-  const planSets=ex.sets||ex.plan||setsMap[ex.name]||'';
+  const planSets=schemeOf(ex);
   // План веса — тот же расчёт, что в дневнике
   const wi=getWaveInfo(weekNo(w));
-  const wp=w.regular?null:w.cycleDate?cycleHint(w,ex):(wi&&isPhase2Lift(ex.name))?getWavePlan(ex.name,w.n,wi.stage,waveMode(ex,w)):getAuxPlan(ex,w);
+  const wp=!hasLoad(ex)||w.regular?null:w.cycleDate?cycleHint(w,ex):loadKind(ex)==='assist'?null:(wi&&isPhase2Lift(ex.name))?getWavePlan(ex.name,w.n,wi.stage,waveMode(ex,w)):getAuxPlan(ex,w);
   const rest=restOf(ex);
   // Отдых подставляется сам под упражнение, если таймер не идёт
   if(!timer.running&&timer.preset!==rest){timer.preset=rest;timer.rem=rest;}
@@ -3908,11 +4031,13 @@ function renderWo(){
       ${ex.cue&&ex.name===ex.cycleName?`<div class="wo-plan">${esc(ex.cue)}</div>`:''}
       <div class="wo-plan">${planSets?esc(planSets)+' · ':''}сделано ${done} из ${total}${ex.pr?' · рекорд':''}</div>
     </div>
-    <div class="wo-rest">Вес следующих подходов, кг</div><div class="wo-kg">
+    ${kindPicker(w,ex,woIdx)}
+    ${w.hybrid&&!w.done&&!wp&&!ex.kg&&!lastDiscomfort(w,ex)?'<div class="wo-rest">'+firstLoadCue(ex)+'</div>':''}
+    ${hasLoad(ex)?`<div class="wo-rest">${loadLabel(ex)}</div><div class="wo-kg">
       <button class="wo-kg-btn" onclick="woKg(-${exStep(ex.name)})" aria-label="Минус ${exStep(ex.name)} кг">−</button>
       <input class="wo-kg-in" type="number" inputmode="decimal" step="0.5" min="0" max="500" placeholder="${wp?wp.kg:'кг'}" value="${esc(ex.kg)}" onchange="woKgInput(this.value)" aria-label="Вес">
       <button class="wo-kg-btn" onclick="woKg(${exStep(ex.name)})" aria-label="Плюс ${exStep(ex.name)} кг">+</button>
-    </div>
+    </div>`:''}
     <div class="wo-rest">${wp?`План ${wp.kg} кг · `:''}отдых ${fmtRest(rest)}</div>
     <div class="wo-sets">${setsEditor(w,ex,woIdx,wp?.kg,true)}</div>
     <div class="wo-rest"><label><input type="checkbox" ${state.autoRest!==false?'checked':''} onchange="state.autoRest=this.checked;scheduleSave()"> Отдых после подхода</label></div>
@@ -4034,7 +4159,7 @@ function updateMediaSession(){
   try{
     navigator.mediaSession.metadata=new MediaMetadata({
       title:ex.name,
-      artist:`Подход ${Math.min(done+1,total)} из ${total}${ex.kg?' · '+ex.kg+' кг':''}`,
+      artist:`Подход ${Math.min(done+1,total)} из ${total}${ex.kg?' · '+loadText(ex,ex.kg):''}`,
       album:`${trLabel(w)} · ${weekDay(w)}`
     });
   }catch(e){}
@@ -4073,10 +4198,11 @@ window.applyAlt=function(name){
   const ex=w.exercises[altExIdx];if(!ex)return;
   if(!name||name===ex.name)return;
   if(ex.setsDone?.length||ex.warm?.length)return alert('Уже есть подходы. Добавь другое упражнение отдельно, чтобы сохранить результат.');
-  const plan=setsMap[name]||schemeOf(ex);
+  const plan=/планк|стойка на руках|упор уголком|фермерская прогулка|перенос гантел/i.test(name)?schemeOf({name}):setsMap[name]||schemeOf(ex);
   if(document.getElementById('alt-forever')?.checked&&sameRun(w)){
     (state.substitutions??=[]).push({after:cycleIndex(w),from:ex.cycleName,to:name,plan});
   }
+  delete ex.loadKind;
   Object.assign(ex,{name,plan,sets:'',kg:'',actual:{},setsDone:[],pr:false,effort:'',extraSets:0,noSwap:true});
   delete ex.swapFrom;
   scheduleSave();renderDiary();
@@ -4137,6 +4263,7 @@ window.applyTemplate=function(id){
   const exs=tmpl.exercises.map((name,k)=>{
     const ex={name,kg:'',sets:'',setsDone:[],pr:false};
     if(plans[name])ex.plan=plans[name];
+    if(tmpl.kinds?.[k])ex.loadKind=tmpl.kinds[k];
     if(k>=optFrom)ex.opt=true;
     return ex;
   });
@@ -4147,7 +4274,7 @@ window.saveAsTemplate=function(wn){
   const label=prompt('Название шаблона:',`Тренировка  — мой шаблон`);
   if(!label)return;
   if(!state.customTemplates)state.customTemplates=[];
-  state.customTemplates.push({label,exercises:w.exercises.map(e=>e.name),plans:Object.fromEntries(w.exercises.map(e=>[e.name,schemeOf(e)]))});
+  state.customTemplates.push({label,kinds:w.exercises.map(e=>e.loadKind||''),exercises:w.exercises.map(e=>e.name),plans:Object.fromEntries(w.exercises.map(e=>[e.name,schemeOf(e)]))});
   scheduleSave();
   alert('Шаблон сохранён!');
 };
@@ -4642,7 +4769,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.3 · Гибридный атлет';
+const BUILD='2.4 · Вес и повторы';
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(([entry])=>{
     document.documentElement.style.setProperty('--panel-height',entry.target.offsetHeight+'px');
