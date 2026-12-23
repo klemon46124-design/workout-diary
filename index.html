@@ -901,6 +901,10 @@ body.dark #cycle .leave-run{color:#ffb4ad;background:#412628}
 #diary-content .dz-actions .more button{margin-top:8px}
 @media(min-width:660px){.free-start .dz-go{max-width:380px}.free-start .actions2{max-width:380px}}
 @media(max-width:360px){#tabs button i{display:none}}
+#top-panel{position:sticky;top:0;z-index:40;background:var(--bg);display:flow-root;box-shadow:0 1px var(--border)}
+#top-panel.other-page #tabs{display:none}
+#top-panel #tabs{margin:0 12px 9px}
+html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bottom:calc(var(--nav-h,64px) + 12px + env(safe-area-inset-bottom))}
 </style>
 </head>
 <body>
@@ -923,12 +927,16 @@ body.dark #cycle .leave-run{color:#ffb4ad;background:#412628}
 
 <!-- APP -->
 <div id="app" style="display:none">
+  <div id="top-panel">
   <header class="appbar">
     <div class="appbar-name">Сегодня</div>
     <span class="sync-status" id="sync-status"></span>
     <button class="dark-toggle" onclick="toggleDark()" id="dark-btn" aria-label="Сменить тему">Тёмная</button>
   </header>
-  <div id="sync-issue" role="status"></div><div id="subnav"></div><div id="phase-banner" style="display:none"></div>
+    <div id="tabs" class="switches diary-switch" role="group" aria-label="Раздел тренировок" hidden></div>
+    <div id="subnav"></div>
+  </div>
+  <div id="sync-issue" role="status"></div><div id="phase-banner" style="display:none"></div>
 
   <div class="nav">
     <button class="nav-btn active" onclick="home()" id="nav-diary" data-label="Сегодня" aria-label="Сегодня" >
@@ -945,7 +953,6 @@ body.dark #cycle .leave-run{color:#ffb4ad;background:#412628}
   </div>
 
   <div class="page active" id="page-diary">
-    <div id="tabs" class="switches diary-switch" role="group" aria-label="Раздел тренировок" hidden></div>
     <div id="cycle"></div>
     <div id="diary-content" class="content"></div>
   </div>
@@ -2655,6 +2662,7 @@ window.showPage=function(p){
     document.getElementById('nav-'+id)?.classList.toggle('active',id===(progress?'stats':p));
   }
   activePage=p;
+  document.getElementById('top-panel').classList.toggle('other-page',p!=='diary');
   document.getElementById('subnav').innerHTML=progress?progressBar(p):'';
   document.querySelector('.appbar-name').textContent=progress?'Прогресс':({diary:'Сегодня',history:'История',settings:'Ещё'})[p];
   if(p==='diary'){renderCycle();updateSummary()}
@@ -4632,7 +4640,12 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.2 · Обычные тренировки и программы';
+const BUILD='2.2.1 · Закреплённая панель';
+if(typeof ResizeObserver!=='undefined'){
+  new ResizeObserver(([entry])=>{
+    document.documentElement.style.setProperty('--panel-height',entry.target.offsetHeight+'px');
+  }).observe(document.getElementById('top-panel'));
+}
 async function renderBuild(){
   const el=document.getElementById('build-info');if(!el)return;
   let cacheTxt='нет (обычная вкладка)';
