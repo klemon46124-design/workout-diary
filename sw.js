@@ -1,6 +1,6 @@
 // Service Worker — офлайн-режим дневника тренировок
 // Версия кэша: подними цифру, если надо принудительно сбросить кэш у всех
-const CACHE = 'wd-v32';
+const CACHE = 'wd-v33';
 
 // Свои файлы (пути относительные — сайт живёт в подпапке /workout-diary/)
 const CORE = [
@@ -48,7 +48,7 @@ self.addEventListener('install', e => {
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
     const keys = await caches.keys();
-    await Promise.all(keys.filter(k => k !== CACHE).map(k => caches.delete(k)));
+    await Promise.all(keys.filter(k => k.startsWith('wd-v') && k !== CACHE).map(k => caches.delete(k)));
     await self.clients.claim();
   })());
 });
@@ -65,7 +65,7 @@ self.addEventListener('fetch', e => {
       try {
         const net = await fetch(req);
         const c = await caches.open(CACHE);
-        c.put('./index.html', net.clone());
+        if (net.ok) await c.put('./index.html', net.clone()).catch(() => {});
         return net;
       } catch (err) {
         const c = await caches.open(CACHE);
