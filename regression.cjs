@@ -17,6 +17,22 @@ function regression(){
 if(!global.navigator)global.navigator={}
 Object.defineProperty(navigator,'onLine',{value:false,writable:true,configurable:true})
 currentUser={uid:'test'};store.vl_test=JSON.stringify(fixture);await loadFromFirebase()
+{
+ const offsets={},list={scrollTop:0,getBoundingClientRect:()=>({top:90,bottom:385})}
+ document.documentElement={style:{setProperty:(name,value)=>offsets[name]=value}}
+ window.visualViewport={offsetTop:35,height:420}
+ document.activeElement={tagName:'INPUT',closest:()=>list,getBoundingClientRect:()=>({top:420,bottom:460})}
+ fitDiary()
+ assert.equal(offsets['--view-height'],'420px')
+ assert.equal(offsets['--view-y'],'35px')
+ assert.equal(list.scrollTop,83)
+ window.visualViewport={offsetTop:0,height:800}
+ document.activeElement=null
+ fitDiary()
+ assert.equal(offsets['--view-height'],'800px')
+ assert.equal(offsets['--view-y'],'0px')
+ console.log('keyboard resize, scroll and viewport restore ok')
+}
 const before=structuredClone(state.weeks)
 assert(hybridMode())
 {

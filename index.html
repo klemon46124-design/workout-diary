@@ -901,10 +901,20 @@ body.dark #cycle .leave-run{color:#ffb4ad;background:#412628}
 #diary-content .dz-actions .more button{margin-top:8px}
 @media(min-width:660px){.free-start .dz-go{max-width:380px}.free-start .actions2{max-width:380px}}
 @media(max-width:360px){#tabs button i{display:none}}
-#top-panel{position:sticky;top:0;z-index:40;background:var(--bg);display:flow-root;box-shadow:0 1px var(--border)}
+/* Only the centre row scrolls. Navigation stays outside the scrollport. */
+html,body{height:100%;min-height:0;overflow:hidden;overscroll-behavior:none}
+body,body.has-timer,body.timer-open{padding-bottom:0}
+#app{position:fixed;inset:0 0 auto;width:100%;margin:0 auto;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;overflow:hidden}
+#app,.wo.show{top:var(--view-y,0px);bottom:auto;height:100%;height:var(--view-height,100dvh)}
+#app-scroll,.wo-body{min-height:0;min-width:0;overflow-y:auto;overflow-x:hidden;overscroll-behavior-y:contain;scroll-padding-block:12px;-webkit-overflow-scrolling:touch}
+#app-scroll{padding-bottom:var(--s4)}
+#app>.nav{position:static;width:100%;margin:0}
+#top-panel,.wo-top,.wo-bottom,#app>.nav{overscroll-behavior:none}
+.login-screen{overflow-y:auto;justify-content:safe center}
+#top-panel{z-index:40;background:var(--bg);display:flow-root;box-shadow:0 1px var(--border)}
 #top-panel.other-page #tabs{display:none}
 #top-panel #tabs{margin:0 12px 9px}
-html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bottom:calc(var(--nav-h,64px) + 12px + env(safe-area-inset-bottom))}
+
 #cycle .cy-row small{display:block;color:var(--text2);font-size:12px;margin-top:3px}
 #cycle .cy-row b{white-space:normal;flex-shrink:0;max-width:45%;text-align:right}
 .setline.no-load{grid-template-columns:32px minmax(0,1fr) 48px}
@@ -967,21 +977,8 @@ html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bot
     <div id="tabs" class="switches diary-switch" role="group" aria-label="Раздел тренировок" hidden></div>
     <div id="subnav"></div>
   </div>
+  <main id="app-scroll">
   <div id="sync-issue" role="status"></div><div id="phase-banner" style="display:none"></div>
-
-  <div class="nav">
-    <button class="nav-btn active" onclick="home()" id="nav-diary" data-label="Сегодня" aria-label="Сегодня" >
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg>
-    </button>
-    <button class="nav-btn" onclick="showPage('history')" id="nav-history" data-label="История" aria-label="История">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 9a9 9 0 1 1 1 8M3 4v5h5M12 7v5l3 2"/></svg></button>
-    <button class="nav-btn" onclick="showPage('stats')" id="nav-stats" data-label="Прогресс" aria-label="Прогресс">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
-    </button>
-    <button class="nav-btn" onclick="showPage('settings')" id="nav-settings" aria-label="Ещё" data-label="Ещё">
-      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-    </button>
-  </div>
 
   <div class="page active" id="page-diary">
     <div id="cycle"></div>
@@ -1151,6 +1148,20 @@ html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bot
         <div class="btn-row" style="margin-top:10px"><button class="btn btn-outline" onclick="hardReload()">Обновить приложение</button></div></details>
       </div>
     </div>
+  </div>
+  </main>
+  <div class="nav">
+    <button class="nav-btn active" onclick="home()" id="nav-diary" data-label="Сегодня" aria-label="Сегодня" >
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="12" y2="17"/></svg>
+    </button>
+    <button class="nav-btn" onclick="showPage('history')" id="nav-history" data-label="История" aria-label="История">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round"><path d="M3 9a9 9 0 1 1 1 8M3 4v5h5M12 7v5l3 2"/></svg></button>
+    <button class="nav-btn" onclick="showPage('stats')" id="nav-stats" data-label="Прогресс" aria-label="Прогресс">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20V10"/><path d="M18 20V4"/><path d="M6 20v-4"/></svg>
+    </button>
+    <button class="nav-btn" onclick="showPage('settings')" id="nav-settings" aria-label="Ещё" data-label="Ещё">
+      <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
+    </button>
   </div>
 </div>
 
@@ -1827,7 +1838,7 @@ auth.onAuthStateChanged(async user=>{
   if(user){
     currentUser=user;state={weeks:[],extra:[]};
     document.getElementById('login-screen').style.display='none';
-    document.getElementById('app').style.display='block';
+    document.getElementById('app').style.display='grid';
     syncTimer();
     const email=user.email||'';
     const initial=email[0]?.toUpperCase()||'U';
@@ -2333,7 +2344,7 @@ function refreshProgram(mode='programs'){
   const details=document.querySelector('#cycle .calendar');
   if(details)details.open=false;
   setDiaryMode(mode);selectSession();
-  saveToFirebase();updateSummary();renderTabs();renderDiary();window.scrollTo?.(0,0);
+  saveToFirebase();updateSummary();renderTabs();renderDiary();document.getElementById('app-scroll').scrollTop=0;
 }
 function leaveProgram(action){
   if(!hasRun())return;
@@ -2938,7 +2949,7 @@ function switchDiary(mode){
   if(mode!=='regular'&&mode!=='programs')return;
   viewRecord=null;cycleSelected=null;
   setDiaryMode(mode);selectSession();
-  renderDiary();updateSummary();window.scrollTo?.(0,0);
+  renderDiary();updateSummary();document.getElementById('app-scroll').scrollTop=0;
 }
 function diarySelector(){
   const root=document.getElementById('tabs');
@@ -3009,7 +3020,7 @@ function startRegular(title,exercises){
   const wk={n,regular:true,title:title||'Обычная тренировка',done:false,note:'',date:fmtDate(new Date()),type:'custom',exercises};
   state.weeks.push(wk);state.active=n;
   setDiaryMode('regular');regularEditor=n;viewRecord=null;
-  startClock(wk);closeTmplModal();scheduleSave();updateSummary();renderTabs();renderDiary();window.scrollTo?.(0,0);
+  startClock(wk);closeTmplModal();scheduleSave();updateSummary();renderTabs();renderDiary();document.getElementById('app-scroll').scrollTop=0;
 }
 function nameRegular(n){
   const w=getWeek(n);if(!w?.regular)return;
@@ -3039,7 +3050,7 @@ window.showPage=function(p){
   if(p==='weight')renderWeight();
   if(p==='stats'){updateSummary();renderStats()}
   if(p==='settings'){renderPlates();renderTrash();renderExport();renderMerge();renderBuild();document.getElementById('rest-auto').checked=state.autoRest!==false}
-  syncTimer();window.scrollTo?.(0,0);
+  syncTimer();document.getElementById('app-scroll').scrollTop=0;
 };
 function exerciseGroup(name){
   const n=normName(name);
@@ -5011,10 +5022,31 @@ window.doImport=function(){
   if(m){m.classList.add('show');setTimeout(()=>m.classList.remove('show'),2000);}
 };
 
-const initH=window.innerHeight;
-window.addEventListener('resize',()=>{document.body.classList.toggle('keyboard-open',initH-window.innerHeight>150);});
-document.addEventListener('focusin',e=>{if(['INPUT','TEXTAREA'].includes(e.target.tagName))document.body.classList.add('keyboard-open');});
-document.addEventListener('focusout',()=>{setTimeout(()=>document.body.classList.remove('keyboard-open'),100);});
+// Account for virtual keyboards that shrink or pan the visual viewport.
+function fitDiary(){
+  const view=window.visualViewport;
+  const field=document.activeElement;
+  const editing=['INPUT','TEXTAREA'].includes(field?.tagName);
+  const height=view?.height||window.innerHeight;
+  const root=document.documentElement;
+  root.style.setProperty('--view-height',height+'px');
+  root.style.setProperty('--view-y',(view?.offsetTop||0)+'px');
+  document.body.classList.toggle('keyboard-open',editing&&height<500);
+  if(editing){
+    const scroller=field.closest('#app-scroll,.wo-body');
+    if(!scroller)return;
+    const rect=field.getBoundingClientRect(),box=scroller.getBoundingClientRect();
+    if(rect.bottom>box.bottom-8)scroller.scrollTop+=rect.bottom-box.bottom+8;
+    else if(rect.top<box.top+8)scroller.scrollTop-=box.top+8-rect.top;
+  }
+}
+function queueFit(){requestAnimationFrame(fitDiary)}
+window.addEventListener('resize',queueFit);
+window.visualViewport?.addEventListener('resize',queueFit);
+window.visualViewport?.addEventListener('scroll',queueFit);
+document.addEventListener('focusin',queueFit);
+document.addEventListener('focusout',queueFit);
+queueFit();
 
 const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js';
 s.onload=()=>{if(activePage==='chart')renderChart();else if(activePage==='weight')renderWeight();else if(activePage==='cardio')renderCardio()};
@@ -5034,12 +5066,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.6 · Кардио в тренировке';
-if(typeof ResizeObserver!=='undefined'){
-  new ResizeObserver(([entry])=>{
-    document.documentElement.style.setProperty('--panel-height',entry.target.offsetHeight+'px');
-  }).observe(document.getElementById('top-panel'));
-}
+const BUILD='2.6.1 · Закреплённые панели';
 async function renderBuild(){
   const el=document.getElementById('build-info');if(!el)return;
   let cacheTxt='нет (обычная вкладка)';
