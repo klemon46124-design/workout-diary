@@ -22,6 +22,13 @@ assert(hybridMode())
 {
  const day=cycleBuild(0),second=cycleBuild(1),third=cycleBuild(2)
  assert.equal(cycleHint(day,day.exercises[1]).kg,60)
+ const blank={...structuredClone(state.weeks.at(-1)),finishedAt:'2026-12-21T10:00:00Z'}
+ blank.exercises[0].kg=''
+ state.weeks.push(blank)
+ assert.equal(cycleHint(day,day.exercises[1]).kg,60)
+ blank.exercises[0].effort='3'
+ assert.equal(cycleHint(day,day.exercises[1]),null)
+ state.weeks.pop()
  assert.equal(cycleHint(second,second.exercises[1]),null)
  assert.equal(loadKind(second.exercises[2]),'body')
  assert.equal(loadKind(second.exercises.at(-1)),'time')

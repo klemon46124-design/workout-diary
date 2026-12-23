@@ -2330,6 +2330,7 @@ function hybridStart(i,ex){
     if(!prev)continue;
     if(prev.effort==='3')return null;
     const rows=performed(prev),need=defaultReps(ex);
+    if(rows.every(x=>x.kg==null||x.kg===""))continue;
     const values=rows.filter(x=>+x.kg>0&&+x.r>=Math.min(need,5)).map(x=>+x.kg).sort((a,b)=>a-b);
     if(values.length<2)return null;
     const ref=values[Math.floor((values.length-1)/2)];
@@ -4769,7 +4770,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.4 · Вес и повторы';
+const BUILD='2.4.1 · Вес и повторы';
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(([entry])=>{
     document.documentElement.style.setProperty('--panel-height',entry.target.offsetHeight+'px');
