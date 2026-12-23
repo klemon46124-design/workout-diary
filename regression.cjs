@@ -57,6 +57,18 @@ for(let i=0;i<24;i++){
    if(i%3===1)assert.deepEqual(plans.slice(0,2),['5×4','6×4'])
    if(i%3===2)assert.equal(plans[1],'8×3')
  }
+ assert.equal(mobilityFor(i).length,3)
+ assert(prepPanel(w,true).includes('Разминка'))
+ assert(!prepPanel(w,true).includes('checkbox'))
+ const speed=i%3===2&&[1,2,4,5,6].includes(cycleWeek(i))
+ assert.equal(w.exercises.some(e=>e.speedWarm),speed)
+ if(speed){
+   const bench=w.exercises.find(e=>e.speedWarm)
+   assert.equal(bench.warm.length,2)
+   assert(bench.warm.every(a=>a.r===3&&!a.done))
+   assert.equal(workKg(bench),0)
+ }
+ if(i%3===0)assert(w.bike.includes([20,25,30,15,30,35,35,15][cycleWeek(i)]+' мин'))
  if(i===0)assert(w.bike.includes('20 мин'))
  if(i===2)assert(w.bike.includes('15 мин'))
  assert.equal(!!w.bike,i%3!==1)
@@ -125,6 +137,13 @@ assert(hybridMode());cycleBegin()
 for(let i=0;i<24;i++){
  now=cycleKey(i)+'T10:00:00Z';cycleStart(i)
  const w=cycleLog(i);assert(w.hybrid)
+ if(i===0){
+   const title={textContent:'Разминка · 0 из 3'}
+   markPrep(w.n,1,{checked:true,closest:()=>({querySelector:()=>title})})
+   assert.equal(title.textContent,'Разминка · 1 из 3')
+   assert.equal(w.prepDone[1],true)
+   assert.equal(sessionKg(w),0)
+ }
  if(i===1){
    setLoadKind(w.n,2,'assist')
    editSet(w.n,2,0,'kg','30')
@@ -137,22 +156,31 @@ for(let i=0;i<24;i++){
    setLoadKind(w.n,2,'body')
    assert.equal(cycleHint(w,w.exercises[2]),null)
  }
- if(i===3){
-   const prev=cycleLog(0).exercises[1],backup=structuredClone(prev)
+ if(i===3||i===15){
+   const prev=cycleLog(i-3).exercises[1],backup=structuredClone(prev)
    Object.assign(prev,{kg:'80',setsDone:[0,1,2,3],actual:{},effort:'0'})
    assert.equal(cycleHint(w,w.exercises[1]).kg,80+exStep(prev.name))
+   prev.effort='2'
+   assert.equal(cycleHint(w,w.exercises[1]).kg,80-exStep(prev.name))
+   prev.effort='0'
    prev.setsDone.pop()
    assert.equal(cycleHint(w,w.exercises[1]).kg,80)
    prev.effort='3'
    assert.equal(cycleHint(w,w.exercises[1]),null)
-   cycleLog(0).exercises[1]=backup
+   cycleLog(i-3).exercises[1]=backup
  }
  toggleSet(w.n,1,0);openFinishModal(w.n)
  assert.equal(dom['bike-finish'].hidden,i%3===1)
+ assert.equal(dom['bike-check'].hidden,![0,18].includes(i))
+ if(i===0||i===18)dom['bike-km15'].value=i===0?'5.1':'5.6'
  if(w.bike)dom['bike-min'].value='15'
  await confirmFinish()
  if(i===0){toggleDone(w.n);openFinishModal(w.n);dom['bike-min'].value='16';await confirmFinish()}
 }
+assert.equal(cycleLog(0).bike15,5.1)
+assert.equal(cycleLog(18).bike15,5.6)
+assert(hybridResults().includes('5,1 км')&&hybridResults().includes('5,6 км'))
+console.log('mobility, speed, bike comparison and load adjustments ok')
 assert.equal(state.cardioLog.length,16);assert.equal(state.cardioLog[0].duration,16)
 assert(cycleExpired());console.log('hybrid cycle and bike log ok')
 
