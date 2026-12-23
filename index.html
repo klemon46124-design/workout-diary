@@ -865,6 +865,42 @@ summary{cursor:pointer}
 .wo-body .btn{background:var(--done);color:var(--done-ink)}
 .wo-top-title{font-size:17px}
 @media(min-width:660px){.setgroup{max-width:540px;margin:auto}.wo-body{max-width:650px;width:100%;margin:auto}.cy-head .dz-go{max-width:380px}}
+
+#tabs.diary-switch{display:grid;grid-template-columns:1.55fr 1fr;gap:4px;padding:4px;margin:6px 12px 0;background:var(--card);border:1px solid var(--border);border-radius:16px}
+#tabs button{min-width:0;min-height:44px;font-size:clamp(12px,3.55vw,15px);line-height:1.2;border-radius:12px}
+#tabs button i{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--done);margin-left:5px;vertical-align:middle}
+#tabs button[aria-pressed=true] i{background:currentColor}
+#history-filter{margin:0 0 12px}
+#history-filter button{min-height:40px}
+.free-start{display:grid;gap:12px}
+.free-start h3,.shelf h3{margin:0;font-size:20px;letter-spacing:-.03em}
+.free-start p,.past-run p{margin:0;font-size:14px;color:var(--text2);line-height:1.5}
+.free-start .actions2{margin:0}
+.free-start .dz-go{background:#215fc7;color:white;margin:0}
+#cycle .run-actions{padding:0 14px 14px;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(126px,100%),1fr))}
+#cycle .actions2 button{white-space:normal;line-height:1.3}
+#cycle .leave-run{color:#af3434;background:#fff0ee}
+body.dark #cycle .leave-run{color:#ffb4ad;background:#412628}
+#cycle .shelf{margin-top:12px}
+#cycle .past-run{padding:12px 0;display:grid;gap:8px;border-top:1px solid var(--border)}
+#cycle .past-run small{margin:0;color:var(--text3)}
+#cycle .shelf h3{margin-bottom:12px;font-size:17px}
+#cycle .shelf details{border-radius:12px}
+#cycle .shelf details .past-run,#cycle .shelf .record{padding:12px}
+#cycle .shelf summary::after{content:"＋";color:var(--accent)}
+#cycle .shelf details[open]>summary::after{content:"−"}
+#cycle .shelf details[open]>summary{font-weight:700}
+#cycle .shelf .record small{font-size:12px}
+#cycle .cy-pick[aria-label] button{padding:6px 3px;line-height:1.2}
+#cycle .cy-pick[aria-label]{gap:6px}
+#cycle .cy-pick[aria-label] [aria-pressed=true]{background:var(--accent-bg);color:var(--accent);box-shadow:inset 0 0 0 1px var(--accent)}
+#cycle .cy-head .dz-go{margin-bottom:0}
+#diary-content:empty{display:none}
+#diary-content .edit-name{min-height:36px;border:none;background:none;color:var(--accent);font:600 14px var(--font-body);cursor:pointer}
+#diary-content .dz-title{overflow-wrap:anywhere}
+#diary-content .dz-actions .more button{margin-top:8px}
+@media(min-width:660px){.free-start .dz-go{max-width:380px}.free-start .actions2{max-width:380px}}
+@media(max-width:360px){#tabs button i{display:none}}
 </style>
 </head>
 <body>
@@ -909,14 +945,14 @@ summary{cursor:pointer}
   </div>
 
   <div class="page active" id="page-diary">
-    <div id="tabs" hidden></div>
+    <div id="tabs" class="switches diary-switch" role="group" aria-label="Раздел тренировок" hidden></div>
     <div id="cycle"></div>
     <div id="diary-content" class="content"></div>
   </div>
   <div class="page" id="page-history">
     <input type="search" class="input" id="history-q" placeholder="Найти дату, упражнение или заметку" oninput="historyList()">
     <div class="actions2"><button onclick="showPage('cardio')">История кардио</button><button onclick="showPage('weight')">Вес тела</button></div>
-    <div id="records" class="card vpad"></div></div>
+    <div id="history-filter" class="switches" role="group" aria-label="Тип тренировки"></div><div id="records" class="card vpad"></div></div>
   <div class="page" id="page-chart">
     <div class="chart-wrap">
       <div class="chart-card"><h3>Прогресс весов</h3>
@@ -1123,10 +1159,7 @@ summary{cursor:pointer}
 <div class="tmpl-modal-bg" id="tmpl-modal-bg" onclick="closeTmplModal(event)">
   <div class="tmpl-modal">
     <button class="modal-close" onclick="closeTmplModal()" style="float:right;background:none;border:none;font-size:var(--t-lg);color:var(--text3);cursor:pointer">×</button>
-    <h3>Новая тренировка</h3>
-    <div id="program-selector"></div>
-    <label class="tmpl-off"><input type="checkbox" id="tmpl-off">
-      <span><b>Вне плана</b> — отпуск, выезд, лишняя тренировка. Записывается, но волну и планы не сдвигает.</span></label>
+    <h3>Мои шаблоны</h3>
     <div class="tmpl-list" id="tmpl-list"></div>
   </div>
 </div>
@@ -1204,6 +1237,7 @@ function weekDay(w){
   }
   // Вне плана — день, когда её создали: позиции у неё нет
   if(w.off&&w.createdAt){const d=new Date(w.createdAt);if(!isNaN(d.getTime()))return WD_SHORT[d.getDay()];}
+  if(w.regular&&w.startedAt)return WD_SHORT[new Date(w.startedAt).getDay()];
   if(w.cycleDate)return WD_SHORT[new Date(w.cycleDate+'T12:00:00').getDay()];
   if(w.type&&TYPE_DAY[w.type])return TYPE_DAY[w.type];
   const i=state.weeks?state.weeks.indexOf(w):-1;
@@ -1433,7 +1467,7 @@ function migrateWave5(){
   return true;
 }
 function getWaveInfo(wn){
-  if(!WAVE_ENABLED||state.weeks[wn-1]?.cycleDate)return null;
+  if(!WAVE_ENABLED||state.weeks[wn-1]?.cycleDate||state.weeks[wn-1]?.regular)return null;
   const weekGroup=Math.floor((wn-1)/3);
   if(weekGroup<Math.floor((phase2Start()-1)/3))return null; // до Фазы 2 ступеней нет
   if(state.wave5From){
@@ -1845,7 +1879,7 @@ function migrateProgram(){
   })).concat(keep);
   // Незавершённые тренировки, собранные по этим же шаблонам, получают название и черту
   (state.weeks||[]).forEach(w=>{
-    if(w.done||w.cycleDate)return;
+    if(w.done||w.cycleDate||w.regular)return;
     const names=w.exercises.map(e=>e.name);
     const t=PROGRAM_TEMPLATES.find(t=>t.exercises.length===names.length&&t.exercises.every((e,k)=>e[0]===names[k]));
     if(t){
@@ -2025,25 +2059,89 @@ function shiftSchedule(from,days){
     if(w&&!w.done){w.cycleDate=cycleKey(i);w.date=fmtDate(cycleDate(i))}
   }
 }
-function refreshProgram(){
-  cycleSelected=null;saveToFirebase();updateSummary();renderTabs();renderDiary();
+// The diary stores sessions once. The shelf stores only the scheduling data of each run.
+const runTitle=v=>v==='hybrid'?'Гибридный атлет':'Сила и выносливость';
+function hasRun(){return !!cycleStartKey()||cyclePinned()}
+function newRunId(){return 'run-'+Date.now()+'-'+Math.random().toString(36).slice(2,10)}
+function archiveRun(status){
+  if(!cycleStartKey())return;
+  const id=state.runId||'initial';
+  const record={id,variant:hybridMode()?'hybrid':'classic',start:cycleStartKey(),status,
+    saved:localDateStr(new Date()),skipSlots:state.skipSlots||[],delays:state.delays||[],
+    substitutions:state.substitutions||[]};
+  if(status==='paused')record.pauseDay=state.pauseDay||record.saved;
+  state.programArchive=[record,...(state.programArchive||[]).filter(r=>r.id!==id)];
+}
+function resetRun(variant){
+  state.runId=newRunId();state.strength8Start='';
+  state.delays=[];state.skipSlots=[];state.substitutions=[];
+  delete state.pauseDay;delete state.runEnded;delete state.pinnedProgram;delete state.cycleVariant;
+  if(variant){
+    state.cycleVariant=variant;
+    state.pinnedProgram={id:CYCLE_ID};
+  }
+}
+function refreshProgram(mode='programs'){
+  cycleSelected=null;viewRecord=null;
+  const details=document.querySelector('#cycle .calendar');
+  if(details)details.open=false;
+  setDiaryMode(mode);selectSession();
+  saveToFirebase();updateSummary();renderTabs();renderDiary();window.scrollTo?.(0,0);
+}
+function leaveProgram(action){
+  if(!hasRun())return;
+  const variant=hybridMode()?'hybrid':'classic';
+  const started=!!cycleStartKey(),ended=cycleExpired();
+  if(action==='cancel'){
+    const message=started?'Отменить программу «'+programTitle()+'»? Расписание будет сброшено. Все занятия и черновики останутся в истории. Для временного перерыва выбери паузу.':'Снять выбор программы «'+programTitle()+'»?';
+    if(ended||!confirm(message))return;
+    archiveRun('cancelled');resetRun();variantPreview=variant;
+    refreshProgram('regular');return;
+  }
+  if(action==='switch'){
+    if(started&&!ended&&!confirm('Перейти к выбору программ? Текущий цикл сохранится на паузе. К нему можно вернуться в разделе «Мои программы».'))return;
+    archiveRun(ended?'finished':'paused');resetRun();
+    variantPreview=variant==='hybrid'?'classic':'hybrid';
+  }else if(action==='restart'){
+    if(!confirm('Подготовить «'+programTitle()+'» с первой недели? Старые записи сохранятся. Новый старт вручную.'))return;
+    archiveRun(ended?'finished':'restarted');resetRun(variant);
+  }else return;
+  refreshProgram();
+}
+function resumeSaved(index){
+  const r=state.programArchive?.[index];
+  if(!r||r.status!=='paused')return;
+  const message=(cycleStartKey()&&!cycleExpired()?'Действующая программа сохранится на паузе. ':cyclePinned()?'Закреплённая программа сменится. ':'')+
+    'Продолжить «'+runTitle(r.variant)+'»? Даты сдвинутся на время паузы.';
+  if(!confirm(message))return;
+  state.programArchive.splice(index,1);
+  archiveRun(cycleExpired()?'finished':'paused');
+  resetRun(r.variant);state.runId=r.id;state.strength8Start=r.start;
+  state.delays=r.delays;state.skipSlots=r.skipSlots;state.substitutions=r.substitutions;
+  resumeSchedule(r.pauseDay);refreshProgram();
+}
+function resumeSchedule(day){
+  const days=Math.round((Date.parse(localDateStr(new Date()))-Date.parse(day))/86400000);
+  if(Number.isFinite(days)&&days>0)shiftSchedule(nextSlot(),days);
+  delete state.pauseDay;
+}
+function closeSaved(index){
+  const r=state.programArchive?.[index];
+  if(!r||r.status!=='paused'||!confirm('Отменить сохранённую программу «'+runTitle(r.variant)+'»? Занятия и черновики останутся в истории.'))return;
+  r.status='cancelled';delete r.pauseDay;
+  saveToFirebase();renderCycle();
 }
 function programAction(action){
   const i=nextSlot(),w=cycleLog(i);
   if(!cycleStartKey()||(!cyclePinned()&&action!=='again'))return;
   if(action==='again'){
-    if(!cycleExpired()||!confirm('Подготовить новый цикл? Прошлые тренировки останутся в истории. Старт — вручную.'))return;
-    state.runId='run-'+Date.now()+'-'+Math.random().toString(36).slice(2,7);state.strength8Start='';state.pinnedProgram={id:CYCLE_ID};
-    state.delays=[];state.skipSlots=[];state.substitutions=[];delete state.pauseDay;delete state.runEnded;
+    if(cycleExpired())leaveProgram('restart');return;
   }else if(action==='finish'){
     if(!confirm('Завершить программу досрочно? Тренировки останутся в истории.'))return;
     state.runEnded=true;delete state.pauseDay;
   }else if(action==='pause'){
     if(!state.pauseDay)state.pauseDay=localDateStr(new Date());
-    else{
-      const days=Math.round((Date.parse(localDateStr(new Date()))-Date.parse(state.pauseDay))/86400000);
-      shiftSchedule(i,days);delete state.pauseDay;
-    }
+    else resumeSchedule(state.pauseDay);
   }else if(!state.pauseDay&&action==='delay'){
     const days=Number(prompt('На сколько дней перенести это занятие и все следующие?','1'));
     if(!Number.isInteger(days)||days<1||days>365)return;
@@ -2054,21 +2152,48 @@ function programAction(action){
   }else return;
   refreshProgram();
 }
-function programTools(){
-  if(!cyclePinned()||!cycleStartKey())return '';
-  const i=nextSlot();
-  return `<details class="management"><summary>Управление программой</summary><div class="vpad actions2">
-    ${i<24?`<button onclick="programAction('pause')">${state.pauseDay?'Снять паузу':'Пауза'}</button>
-    ${!state.pauseDay?`<button onclick="programAction('delay')">Перенести</button>
-    ${!cycleLog(i)?'<button onclick="programAction(&quot;skip&quot;)">Пропустить занятие</button>':''}`:''}`:''}
-    <button onclick="programAction('finish')">Завершить цикл</button>
-    </div></details>`;
+function runTotals(rows){
+  const done=rows.filter(w=>w.done);
+  return done.length+'/24 занятий · '+done.reduce((a,w)=>a+w.exercises.reduce((b,e)=>b+(e.setsDone?.length||0),0),0)+' подходов · '+Math.round(done.reduce((a,w)=>a+sessionKg(w),0)).toLocaleString('ru')+' кг';
 }
+function programShelf(){
+  const runs=state.programArchive||[];
+  if(!runs.length)return '';
+  const labels={paused:'На паузе',finished:'Завершена',cancelled:'Отменена',restarted:'Перезапущена'};
+  const parts=runs.map((r,j)=>{
+    const rows=state.weeks.filter(w=>w.cycleDate&&runOf(w)===r.id);
+    return `<article class="past-run"><small>${labels[r.status]||'Архив'} · старт ${esc(new Date(r.start+'T12:00:00').toLocaleDateString('ru'))}</small>
+      <b>${runTitle(r.variant)}</b><p>${runTotals(rows)}</p>
+      ${r.status==='paused'?`<div class="actions2"><button onclick="resumeSaved(${j})">Продолжить</button><button class="leave-run" onclick="closeSaved(${j})">Отменить</button></div>`:''}
+      ${rows.length?`<details><summary>Занятия цикла</summary>${rows.map(recordButton).join('')} </details>`:''}</article>`;
+  });
+  const group=paused=>parts.filter((_,k)=>(runs[k].status==='paused')===paused).join('');
+  const past=group(false);
+  return `<section class="card vpad shelf"><h3>Мои программы</h3>${group(true)}${past?`<details><summary>Архив программ</summary>${past}</details>`:''}</section>`;
+}
+function programTools(){
+  if(!hasRun())return '';
+  if(cycleExpired())return `<div class="actions2 run-actions"><button onclick="leaveProgram('switch')">Выбрать другую программу</button></div>`;
+  const i=nextSlot(),started=!!cycleStartKey();
+  return `<div class="actions2 run-actions">
+    ${started&&cyclePinned()&&!state.pauseDay?`<button onclick="programAction('pause')">Пауза</button>`:''}
+    <button onclick="leaveProgram('switch')">Сменить программу</button>
+    <button class="leave-run" onclick="leaveProgram('cancel')">${started?'Отменить программу':'Снять выбор'}</button>
+    </div>
+    ${started&&cyclePinned()?`<details class="management"><summary>Расписание и завершение</summary><div class="vpad actions2">
+    ${!state.pauseDay?`<button onclick="programAction('delay')">Перенести</button>
+    ${!cycleLog(i)?'<button onclick="programAction(&quot;skip&quot;)">Пропустить занятие</button>':''}`:''}
+    <button onclick="leaveProgram('restart')">Начать заново</button>
+    <button onclick="programAction('finish')">Завершить досрочно</button>
+    </div></details>`:''}`;
+}
+
 function cyclePinned(){
   return state.pinnedProgram?.id===CYCLE_ID&&!cycleExpired();
 }
 function cycleBegin(){
   if(!cyclePinned()||cycleStartKey())return;
+  state.runId??=newRunId();
   state.strength8Start=localDateStr(new Date());
   cycleStart(0);
 }
@@ -2076,18 +2201,7 @@ function cyclePin(){
   if(!hasWeeks(state)||cyclePinned()||cycleExpired())return;
   if(!cycleStartKey())state.cycleVariant=hybridMode()?'hybrid':'classic';
   state.pinnedProgram={id:CYCLE_ID};
-  closeTmplModal();
-  cycleSelected=null;
-  saveToFirebase();
-  updateSummary();renderTabs();renderDiary();
-}
-function cycleUnpin(){
-  if(!cyclePinned()||!confirm('Открепить программу? Все начатые и выполненные занятия останутся в дневнике.'))return;
-  variantPreview=hybridMode()?'hybrid':'classic';
-  delete state.pinnedProgram;
-  cycleSelected=null;
-  saveToFirebase();
-  updateSummary();renderTabs();renderDiary();
+  closeTmplModal();refreshProgram();
 }
 function cycleCurrentWeek(){
   if(!cyclePinned()||!cycleStartKey())return null;
@@ -2129,7 +2243,7 @@ function lastDiscomfort(w,ex){
   return false;
 }
 function cycleHint(w,ex){
-  if(cycleIndex(w)<0||ex.name!==ex.cycleName||ex.skill||ex.opt||lastDiscomfort(w,ex))return null;
+  if(!sameRun(w)||cycleIndex(w)<0||ex.name!==ex.cycleName||ex.skill||ex.opt||lastDiscomfort(w,ex))return null;
   const i=cycleIndex(w);
   if(i<0)return null;
   const name=ex.name, light=cycleLight(i);
@@ -2163,7 +2277,7 @@ function cycleHint(w,ex){
     'Жим в хаммере на наклонной лавке':.85};
   if(!Object.hasOwn(factors,name))return null;
   for(const old of [...state.weeks].reverse()){
-    if(!old.done||old.cycleDate||!old.finishedAt)continue;
+    if(!old.done||old.cycleDate||old.regular||!old.finishedAt)continue;
     const date=localDateStr(new Date(old.finishedAt));
     if(date<localDateStr(cycleOffset(-42))||date>=localDateStr(cycleOffset(0)))continue;
     const e=old.exercises.find(e=>e.name===name&&topKg(e)>0&&repsOf(e)>=8&&e.setsDone?.length>=2);
@@ -2187,14 +2301,14 @@ document.addEventListener('visibilitychange',()=>{
 });
 function cyclePanel(completed){
   const today=localDateStr(new Date());
-  if(cycleExpired())return `<div class="cy-head"><b>Цикл завершён · ${completed}/24</b><small>Все записи сохранены в истории</small><button class="dz-go" onclick="programAction('again')">Подготовить новый цикл</button></div>`;
-  if(state.pauseDay&&cyclePinned())return `<div class="cy-head"><b>Программа на паузе</b><small>После возобновления даты сдвинутся на время паузы.</small><button class="dz-go" onclick="programAction('pause')">Продолжить программу</button></div>`;
+  if(cycleExpired())return `<div class="cy-head"><b>${programTitle()} · цикл завершён</b><small>${runTotals(state.weeks.filter(sameRun))}</small><button class="dz-go" onclick="programAction('again')">Подготовить новый цикл</button></div>`;
+  if(state.pauseDay&&cyclePinned())return `<div class="cy-head"><b>${programTitle()} · на паузе</b><small>После возобновления даты сдвинутся на время паузы.</small><button class="dz-go" onclick="programAction('pause')">Продолжить программу</button></div>`;
   if(!cyclePinned())return `<div class="cy-head">
     ${!cycleStartKey()?`<div class="cy-pick" style="margin:0" aria-label="Программа">
       <button aria-pressed="${hybridMode()}" onclick="choosePreview('hybrid')">Гибридный атлет</button>
       <button aria-pressed="${!hybridMode()}" onclick="choosePreview('classic')">Сила и выносливость</button></div>`:''}
-    ${hybridMode()?'<small>Силовая база, баланс и переносы · два велоблока в неделю · навыки по желанию</small>':''}
     <b>${programTitle()}</b>
+    <small>${hybridMode()?'Силовая база, баланс и переносы. Два велоблока в неделю.':'Силовые и объёмные недели. Дополнительные упражнения и кардио по желанию.'}</small>
     <small>24 тренировки · 3 раза в неделю · разгрузка на 4-й и 8-й неделях</small>
     <small>${cycleStartKey()?'Календарь сохранён. Дата старта не изменится.':'Старт вручную. Можно выбрать сейчас и начать позже.'}</small>
     <button class="dz-go" onclick="cyclePin()">${cycleStartKey()?'Закрепить снова':'Выбрать программу на 8 недель'}</button></div>`;
@@ -2206,7 +2320,7 @@ function cyclePanel(completed){
   const j=cycleNext(),log=cycleLog(j),week=cycleWeek(j);
   const title=log?.title||cycleBuild(j).title;
   const track=Array.from({length:24},(_,n)=>'<i class="'+(cycleLog(n)?.done?'filled':'')+'"></i>').join('');
-  const current=log&&state.active===log.n;
+  const current=log&&state.active===log.n&&viewRecord===null;
   return `<div class="cy-head">
     <small class="cy-state">${programTitle()} · план до ${fmtDate(cycleOffset(55+shiftFor(23)))} · ${completed}/24</small>
     <div class="cy-track" aria-hidden="true">${track}</div>
@@ -2227,7 +2341,7 @@ function cycleShow(i){
 function renderCycle(open=false){
   const el=document.getElementById('cycle');
   if(!hasWeeks(state)){el.innerHTML='';return;}
-  const stay=open||el.querySelector('details')?.open;
+  const stay=open||el.querySelector('.calendar')?.open;
   if(!stay)cycleSelected=null;
   const i=cycleSelected??(cyclePinned()?cycleNext():cycleToday()),week=cycleWeek(i),log=cycleLog(i),w=log||cycleBuild(i);
   const completed=state.weeks.filter(x=>x.done&&sameRun(x)).length;
@@ -2236,7 +2350,7 @@ function renderCycle(open=false){
     const j=offset+n*(count===8?3:1);
     return '<button type="button" aria-pressed="'+(selected===n)+'" onclick="cycleShow('+j+')">'+label(j,n)+'</button>';
   }).join('');
-  el.innerHTML=`<div class="cy-panel">${cyclePanel(completed)}<details ${stay?'open':''}>
+  el.innerHTML=`<div class="cy-panel">${cyclePanel(completed)}${programTools()}<details class="calendar" ${stay?'open':''}>
     <summary><span>Календарь на 8 недель</span><strong>${stay?day(i):"Все дни"}</strong></summary>
     <div class="cy-body">
       <div class="cy-label">${cycleStartKey()?fmtDate(cycleOffset(0))+' — '+fmtDate(cycleOffset(55+shiftFor(23))):'Предпросмотр · даты появятся после старта'}</div>
@@ -2251,13 +2365,12 @@ function renderCycle(open=false){
         return `<div class="cy-row"><span>${e.skill?'Навык · ':e.opt?'По желанию · ':''}${esc(e.name)}</span><b>${kg?kg+' кг · ':''}${esc(e.sets||e.plan)}</b></div>`;
       }).join('')}
       <p>Разомни суставы и сделай 2–3 разминочных подхода перед базой. Между тяжёлыми подходами отдыхай 2–3 мин. При боли остановись. Для времени и дистанции первая цифра — подходы.</p>
-      ${log?.done||(!state.pauseDay&&(log||(cyclePinned()&&cycleStartKey())))?`<button class="dz-go" onclick="cycleStart(${i})">${log?(log.done?'Открыть запись':'Продолжить'):'Начать тренировку'} · ${day(i)}</button>`:''}
-      ${cyclePinned()?'<button class="cy-remove" onclick="cycleUnpin()">Открепить программу</button>':''}
-    </div></details>${programTools()}</div>`;
+      ${log?.done||(!state.pauseDay&&cyclePinned()&&cycleStartKey())?`<button class="dz-go" onclick="cycleStart(${i})">${log?(log.done?'Открыть запись':'Продолжить'):'Начать тренировку'} · ${day(i)}</button>`:''}
+    </div></details></div>${programShelf()}`;
 }
 function cycleStart(i){
   if(!Number.isInteger(i)||i<0||i>=24)return;
-  if(state.pauseDay&&!cycleLog(i)?.done)return;
+  if((state.pauseDay||cycleExpired()||!cyclePinned())&&!cycleLog(i)?.done)return;
   let w=cycleLog(i);
   if(!w){
     if(!cyclePinned()||!cycleStartKey())return;
@@ -2271,7 +2384,8 @@ function cycleStart(i){
     state.weeks.push(w);
   }
   cycleSelected=null;
-  document.querySelector('#cycle details').open=false;
+  const calendar=document.querySelector('#cycle .calendar');if(calendar)calendar.open=false;
+  setDiaryMode('programs');
   state.active=w.n;startClock(w);viewRecord=w.done?w.n:null;
   updateSummary();renderTabs();renderDiary();saveToFirebase();
 }
@@ -2286,6 +2400,7 @@ function applyLoadedState(){
     if(previous&&state.weeks.some(w=>w.cycleDate))state.strength8Start=previous;
     state.pinnedProgram={id:CYCLE_ID};
   }
+  loadDiaryMode();
   document.body.classList.toggle('dark',!!state.dark);
   const idsChanged=migrateIds()|migrateWaveAnchor()|migrateWave5();
   migrateTemplates();
@@ -2297,7 +2412,7 @@ function applyLoadedState(){
   const trashChanged=purgeTrash();
   // Derived fields stay local until the next deliberate edit.
   refreshExDatalist();
-  updateDarkBtn();updateSummary();renderTabs();renderDiary();
+  selectSession();updateDarkBtn();updateSummary();renderTabs();renderDiary();
 }
 
 // One outbox per account. A write compares the last observed cloud revision inside a
@@ -2427,39 +2542,108 @@ function setSyncStatus(t,ok,err){const el=document.getElementById('sync-status')
 window.toggleDark=function(){state.dark=!state.dark;document.body.classList.toggle('dark',state.dark);updateDarkBtn();scheduleSave();};
 function updateDarkBtn(){const b=document.getElementById('dark-btn');if(b)b.textContent=state.dark?'Светлая':'Тёмная';}
 
-let viewRecord=null;
+let viewRecord=null,diaryMode='regular',regularEditor=null,historyMode='all';
 function allSessions(){return [...state.weeks,...(state.extra||[])]}
 function completedSessions(){return allSessions().filter(w=>w.done).sort((a,b)=>String(b.finishedAt||'').localeCompare(String(a.finishedAt||'')))}
+function modeKey(){return 'diary-mode-'+currentUser?.uid}
+function setDiaryMode(mode){
+  diaryMode=mode;
+  try{localStorage.setItem(modeKey(),mode)}catch{}
+}
+function loadDiaryMode(){
+  let pref='';
+  try{pref=localStorage.getItem(modeKey())}catch{}
+  diaryMode=pref==='programs'||pref==='regular'?pref:hasRun()?'programs':'regular';
+  regularEditor=null;historyMode='all';
+  variantPreview='hybrid';
+}
+function selectSession(){
+  const target=diaryMode==='programs'?(cyclePinned()&&!state.pauseDay?cycleLog(nextSlot()):null):getWeek(regularEditor);
+  if(target&&!target.done)state.active=target.n;
+}
+function switchDiary(mode){
+  if(mode!=='regular'&&mode!=='programs')return;
+  viewRecord=null;cycleSelected=null;
+  setDiaryMode(mode);selectSession();
+  renderDiary();updateSummary();window.scrollTo?.(0,0);
+}
+function diarySelector(){
+  const root=document.getElementById('tabs');
+  root.hidden=false;
+  root.innerHTML=`<button aria-pressed="${diaryMode==='regular'}" onclick="switchDiary('regular')">Обычные тренировки</button>
+    <button aria-pressed="${diaryMode==='programs'}" onclick="switchDiary('programs')">Программы${cyclePinned()?'<i aria-hidden="true"></i>':''}</button>`;
+}
 function openRecord(n){
-  viewRecord=n;state.active=n;
+  const w=getWeek(n);if(!w)return;
+  state.active=n;viewRecord=n;
+  if(!w.done&&!w.cycleDate){
+    regularEditor=n;viewRecord=null;setDiaryMode('regular');
+  }else if(!w.done&&sameRun(w)&&cyclePinned()&&!state.pauseDay){
+    viewRecord=null;setDiaryMode('programs');
+  }
   showPage('diary');renderTabs();renderDiary();
 }
 function home(){
-  viewRecord=null;
-  const active=getWeek(state.active);
-  const w=(cyclePinned()&&cycleLog(nextSlot()))||allSessions().find(x=>!x.done&&x.startedAt&&(!x.cycleDate||sameRun(x)&&cyclePinned()))||active;
-  if(w)state.active=w.n;
+  viewRecord=null;selectSession();
   showPage('diary');renderDiary();
 }
 function recordButton(w){
   const count=w.exercises.reduce((a,e)=>a+(e.setsDone?.length||0),0);
-  return `<button class="record" onclick="openRecord(${w.n})"><span><small>${esc(w.date||'')} · ${w.done?(w.off?'вне плана':'завершено'):'в работе'}</small>
-   <b>${esc(dayTitle(w,weekNo(w)))}</b></span><span>${count} подх.<small>${w.duration?Number(w.duration)+' мин':'Открыть'} ›</small></span></button>`;
+  const category=w.cycleDate?(w.hybrid?'Гибридный атлет':'Сила и выносливость'):w.off?'Вне плана':'Обычная';
+  return `<button class="record" onclick="openRecord(${w.n})"><span><small>${esc(w.date||'')} · ${category}${w.done?'':' · черновик'}</small>
+   <b>${esc(dayTitle(w,weekNo(w)))}</b></span><span>${count} подх.<small>${w.duration?Number(w.duration)+' мин':w.done?'Открыть':'Продолжить'} ›</small></span></button>`;
 }
+function filterHistory(v){historyMode=v;historyList()}
 function historyList(){
   const q=normName(document.getElementById('history-q').value);
-  const items=[...allSessions().filter(w=>!w.done),...completedSessions()].filter(w=>
-    !q||normName([w.title,w.date,w.note,...w.exercises.map(e=>e.name)].join(' ')).includes(q));
+  document.getElementById('history-filter').innerHTML=[['all','Все'],['regular','Обычные'],['programs','По программе']].map(([id,title])=>
+    `<button aria-pressed="${historyMode===id}" onclick="filterHistory('${id}')">${title}</button>`).join('');
+  const items=[...allSessions().filter(w=>!w.done).reverse(),...completedSessions()].filter(w=>
+    (historyMode==='all'||!!w.cycleDate===(historyMode==='programs'))&&
+    (!q||normName([w.title,w.date,w.note,w.cycleDate?(w.hybrid?'Гибридный атлет':'Сила и выносливость'):'',...w.exercises.map(e=>e.name)].join(' ')).includes(q)));
   document.getElementById('records').innerHTML=items.map(recordButton).join('')||'<p class="u-empty">Нет записей</p>';
 }
-function quickHome(){
-  const latest=completedSessions()[0];
-  const pending=allSessions().filter(w=>!w.done&&(!w.cycleDate||!sameRun(w)||!cyclePinned()));
-  return `<div class="vpad card"><h3>Добавить</h3><div class="actions2">
-    <button onclick="openTmplModal()">＋ Тренировка</button><button onclick="showPage('cardio')">Кардио</button><button onclick="showPage('weight')">Вес тела</button></div></div>
-    ${pending.length?`<div class="vpad card"><h3>Незавершённые</h3>${pending.slice(0,3).map(recordButton).join('')}</div>`:''}
-    ${latest?`<div class="vpad card"><h3>Последняя тренировка</h3>${recordButton(latest)}</div>`:''}`;
+function regularList(){
+  regularEditor=null;switchDiary('regular');
 }
+function quickHome(){
+  const latest=completedSessions().find(w=>!w.cycleDate);
+  const drafts=allSessions().filter(w=>!w.done&&!w.cycleDate).reverse();
+  return `<section class="card vpad free-start">
+    <h3>Обычная тренировка</h3>
+    <p>${cyclePinned()?'Можно заниматься отдельно. Расписание программы сохранится.':'Собери занятие из любых упражнений или используй готовый шаблон.'}</p>
+    <button class="dz-go" onclick="applyTemplate('empty')">Начать с нуля</button>
+    <div class="actions2"><button onclick="openTmplModal()">Из шаблона</button>${latest?`<button onclick="repeatWorkout(${latest.n})">Повторить последнюю</button>`:''}</div>
+    </section>
+    ${drafts.length?`<section class="vpad card"><h3>Незавершённые</h3>${drafts.map(recordButton).join('')}</section>`:''}
+    ${latest?`<section class="vpad card"><h3>Последняя обычная тренировка</h3>${recordButton(latest)}</section>`:''}
+    <div class="actions2"><button onclick="showPage('cardio')">Кардио</button><button onclick="showPage('weight')">Вес тела</button></div>`;
+}
+function repeatWorkout(n){
+  const source=getWeek(n);if(!source)return;
+  const exercises=source.exercises.map(e=>{
+    const item={name:e.name,kg:'',sets:'',plan:schemeOf(e),setsDone:[],pr:false};
+    if(e.opt)item.opt=true;
+    if(e.extraSets)item.extraSets=e.extraSets;
+    return item;
+  });
+  startRegular(dayTitle(source,weekNo(source)),exercises);
+}
+function startRegular(title,exercises){
+  if(!syncSession?.ready||!hasWeeks(state))return;
+  const n=nextSeq();
+  const wk={n,regular:true,title:title||'Обычная тренировка',done:false,note:'',date:fmtDate(new Date()),type:'custom',exercises};
+  state.weeks.push(wk);state.active=n;
+  setDiaryMode('regular');regularEditor=n;viewRecord=null;
+  startClock(wk);closeTmplModal();scheduleSave();updateSummary();renderTabs();renderDiary();window.scrollTo?.(0,0);
+}
+function nameRegular(n){
+  const w=getWeek(n);if(!w?.regular)return;
+  const v=prompt('Как назвать тренировку?',w.title);
+  if(!v?.trim())return;
+  w.title=v.trim().slice(0,100);scheduleSave();renderDiary();
+}
+
 function progressBar(p){
   return '<div class="switches">'+[['stats','Обзор'],['chart','Упражнения'],['weight','Вес'],['cardio','Кардио']].map(([id,name])=>
     `<button aria-pressed="${p===id}" onclick="showPage('${id}')">${name}</button>`).join('')+'</div>';
@@ -2495,9 +2679,8 @@ function exerciseGroup(name){
   return 'Другие движения';
 }
 function weeklyBlock(){
-  const slots=cycleCurrentWeek();
   const monday=mondayOf(new Date());
-  const sessions=slots?slots.filter(w=>w?.done):completedSessions().filter(w=>w.finishedAt&&new Date(w.finishedAt)>=monday);
+  const sessions=completedSessions().filter(w=>w.finishedAt&&new Date(w.finishedAt)>=monday);
   const counts={};
   for(const w of sessions)for(const e of w.exercises){
     if(e.skill||!e.setsDone?.length)continue;
@@ -2506,7 +2689,7 @@ function weeklyBlock(){
   const max=Math.max(1,...Object.values(counts));
   const rows=Object.entries(counts).sort((a,b)=>b[1]-a[1]).map(([g,n])=>
     `<div class="loadrow"><span>${g}</span><b>${n}</b></div><div class="loadtrack"><div style="width:${n/max*100}%"></div></div>`).join('');
-  return `<section class="stat-big"><h3>${slots?'Неделя '+(cycleWeek(nextSlot())+1)+' программы':'Эта неделя'} · ${Object.values(counts).reduce((a,b)=>a+b,0)} подх.</h3>
+  return `<section class="stat-big"><h3>Эта неделя · ${Object.values(counts).reduce((a,b)=>a+b,0)} подх.</h3>
    ${rows||'Пока нет завершённых занятий.'}<p class="u-hint">Оценка по основной группе каждого упражнения. Без разминки и навыков.</p></section>`
 }
 function skillBlock(){
@@ -2523,7 +2706,7 @@ function skillBlock(){
 function renderStats(){
   const done=completedSessions(),metrics=done.filter(w=>w.duration>0),pulses=done.filter(w=>w.pulse>0);
   const avg=(a,key)=>a.length?Math.round(a.reduce((sum,w)=>sum+Number(w[key]),0)/a.length):'—';
-  const off=done.filter(w=>w.off).length,vol=done.reduce((a,w)=>a+sessionKg(w),0);
+  const courses=done.filter(w=>w.cycleDate).length,vol=done.reduce((a,w)=>a+sessionKg(w),0);
   const month={};
   done.forEach(w=>{
     if(!w.finishedAt)return;
@@ -2531,9 +2714,9 @@ function renderStats(){
     const m=month[key]??={n:0,v:0};m.n++;m.v+=sessionKg(w);
   });
   const monthly=Object.entries(month).map(([m,x])=>`<div class="loadrow"><span>${new Date(m+'-01T12:00:00').toLocaleDateString('ru',{month:'long',year:'numeric'})}</span><b>${x.n} тр. · ${r1(x.v/1000)} т</b></div>`).join('');
-  const summary=[['Вне плана',off],['Минут в среднем',avg(metrics,'duration')],['Средний пульс',avg(pulses,'pulse')],['Всего ккал',done.reduce((s,w)=>s+(+w.kcal||0),0)]];
+  const summary=[['По программе',courses],['Минут в среднем',avg(metrics,'duration')],['Средний пульс',avg(pulses,'pulse')],['Всего ккал',done.reduce((s,w)=>s+(+w.kcal||0),0)]];
   document.getElementById('stats-content').innerHTML=weeklyBlock()+skillBlock()+`
-    <div class="stat-big"><h3>Все занятия · ${done.length-off} по плану + ${off} вне плана</h3>
+    <div class="stat-big"><h3>Всего тренировок · ${done.length} <small>(обычных — ${done.length-courses})</small></h3>
     <div class="stat-grid">${summary.map(([n,v])=>`<div class="stat-box"><div class="stat-box-val">${v}</div><div class="stat-box-label">${n}</div></div>`).join('')}</div>
     <div class="loadrow"><span>Суммарный объём</span><b>${Math.round(vol).toLocaleString('ru')} кг</b></div>
     <p class="u-hint">Сумма записанных весов × повторы. Без веса тела, секунд, метров и разминки.</p>
@@ -2762,7 +2945,7 @@ function migrateTemplates(){
   const typeMap={'A':0,'B':1,'C':2};
   let changed=false;
   state.weeks.forEach(w=>{
-    if(w.done||w.cycleDate)return; // завершённые не трогаем
+    if(w.done||w.cycleDate||w.regular)return; // завершённые не трогаем
     const idx=typeMap[w.type];
     if(idx===undefined)return;
     const newExs=DEF_EX[idx];
@@ -2813,16 +2996,14 @@ function updateSummary(){
   const done=state.weeks.filter(w=>w.done).length;
   const offDone=(state.extra||[]).filter(w=>w.done).length;
   const streak=completedSessions().filter(x=>x.finishedAt&&new Date(x.finishedAt)>=new Date(Date.now()-28*86400000)).length;
-  const weekStart=weekGroupStart();
-  const currentDays=cycleCurrentWeek()||state.weeks.slice(weekStart,weekStart+3);
-  const thisWeekDone=cycleCurrentWeek()?currentDays.filter(w=>w?.done).length:completedSessions().filter(w=>w.finishedAt&&new Date(w.finishedAt)>=mondayOf(new Date())).length;
+  const thisWeekDone=completedSessions().filter(w=>w.finishedAt&&new Date(w.finishedAt)>=mondayOf(new Date())).length;
   const weekPct=Math.min(100,Math.round(thisWeekDone/3*100));
   document.getElementById('s-done').textContent=done+offDone;
   document.getElementById('s-streak').textContent=streak;
   document.getElementById('s-weeks').textContent=thisWeekDone+'/3';
   document.getElementById('s-pr').textContent=countPRs();
   document.getElementById('prog').style.width=weekPct+'%';
-  updatePhaseBanner(done);
+  document.getElementById('phase-banner').style.display='none';
 }
 
 // Фазы тренировок
@@ -2894,14 +3075,7 @@ window.dismissBanner=function(fromVal){
 
 function renderTabs(){if(activePage==='history')historyList()}
 window.setTab=function(n){state.active=n;scheduleSave();renderTabs();renderDiary();};
-window.addWeek=function(){
-  if(cyclePinned()&&cycleStartKey()&&!state.pauseDay){
-    const i=cycleNext();
-    if(!cycleLog(i)?.done&&cycleKey(i)<=localDateStr(new Date())){cycleStart(i);return;}
-    cycleShow(i);return;
-  }
-  openTmplModal();
-};
+window.addWeek=function(){startRegular('',[])};
 
 // ЗАМЕНЫ В ОБЪЁМНЫЕ НЕДЕЛИ (с 26.11.2026 по просьбе пользователя): часть штанги — на тренажёры.
 // Объём добирается без нагрузки на поясницу, плечо и колено; присед в понедельник и становая
@@ -2998,13 +3172,19 @@ function renderDiary(){
       <button class="btn btn-outline" onclick="addWeek()">Новая тренировка</button></div></div>`;
     return;
   }
+  diarySelector();
   const w=getWeek(state.active),out=document.getElementById('diary-content');
   const reading=w&&viewRecord===w.n;
-  document.getElementById('cycle').hidden=!!reading;
-  if(!w||(!reading&&(w.done||w.cycleDate&&(!sameRun(w)||cycleExpired())||(cyclePinned()&&!sameRun(w)&&!w.startedAt)||state.pauseDay&&sameRun(w)))){
-    out.innerHTML=quickHome();return;
+  const programs=diaryMode==='programs';
+  document.getElementById('cycle').hidden=!programs||!!reading;
+  if(!reading){
+    if(programs){
+      if(!cyclePinned()||state.pauseDay||!sameRun(w)||w.done){out.innerHTML='';return}
+    }else if(!w||w.done||w.cycleDate||regularEditor!==w.n){
+      out.innerHTML=quickHome();return;
+    }
   }
-  if(!w.cycleDate){applyVolumeSwaps(w);applyVolumeAux(w);}
+  if(!w.cycleDate&&!w.regular){applyVolumeSwaps(w);applyVolumeAux(w);}
   const isDone=w.done;const firstUndone=state.weeks.find(x=>!x.done);
   const off=isOff(w);
   const badgeCls=isDone?'badge-done':(firstUndone&&w.n===firstUndone.n?'badge-current':'badge-up');
@@ -3018,7 +3198,7 @@ function renderDiary(){
   // Фаза 2 — волновая периодизация для базовых упражнений
   const waveInfo=w.cycleDate?null:getWaveInfo(wNo);
   // Таблица первого месяца и восстановительная неделя — только для старой истории до волны
-  const planWeeks=(w.cycleDate||waveInfo)?null:PLAN.find(r=>r[0]===String(wNo));
+  const planWeeks=(w.regular||w.cycleDate||waveInfo)?null:PLAN.find(r=>r[0]===String(wNo));
   const planMap={
     'Присед со штангой': planWeeks?planWeeks[1]:'',
     'Становая тяга': planWeeks?planWeeks[2]:'',
@@ -3027,7 +3207,7 @@ function renderDiary(){
 
   // Восстановительная фаза — 60% от последнего веса
   const doneCnt=state.weeks.filter(x=>x.done).length;
-  const isRecovery=!w.cycleDate&&!off&&!waveInfo&&doneCnt>=12&&doneCnt<=14;
+  const isRecovery=!w.cycleDate&&!w.regular&&!off&&!waveInfo&&doneCnt>=12&&doneCnt<=14;
   if(isRecovery){
     const getLastKg=(exName)=>{
       let last=0;
@@ -3076,7 +3256,7 @@ function renderDiary(){
       if(ex.plan===ex.planTpl)delete ex.planTpl;
     }
     const legacyKg=planMap[ex.name]?String(planMap[ex.name]).replace(' кг',''):'';
-    const aPlan=w.cycleDate?cycleHint(w,ex):(!wPlan&&!legacyKg)?getAuxPlan(ex,w):null;
+    const aPlan=w.regular?null:w.cycleDate?cycleHint(w,ex):(!wPlan&&!legacyKg)?getAuxPlan(ex,w):null;
     const planKg=wPlan?String(wPlan.kg):(legacyKg||(aPlan?String(aPlan.kg):''));
     const why=(wPlan&&wPlan.why)||(aPlan?aPlan.why:'');
     const planSets=(wPlan&&wPlan.sets)||ex.plan||planSetsMap[ex.name]||setsMap[ex.name]||'15×3';
@@ -3108,7 +3288,7 @@ function renderDiary(){
     const{ex,i,pr,planKg,why,planSets,planned}=it;
     // Сравнение с прошлым разом — та же логика, что и раньше
     const hist=getHistory(ex.name);const lastH=hist.filter(h=>h.n<=myPos).pop();
-    const onWave=!w.cycleDate&&isPhase2Lift(ex.name);
+    const onWave=!w.regular&&!w.cycleDate&&isPhase2Lift(ex.name);
     const mode=onWave?waveMode(ex,w):repMode(parseReps(ex.sets)||parseReps(ex.plan));
     const stagePrev=onWave?getPrevSameStage(ex,w.n,mode):null;
     let prevRec=lastH,sameMode=true;
@@ -3188,8 +3368,8 @@ function renderDiary(){
     : section('Упражнения',info);
 
   const ci=cycleIndex(w);
-  const stageChip=ci>=0?`<span class="dz-chip stage">Неделя ${cycleWeek(ci)+1}/8 · ${cycleLabel(ci,!!w.hybrid)}</span>`:off?'<span class="dz-chip off">Вне плана</span>':waveInfo?`<span class="dz-chip stage${waveInfo.stage.deload?' deload':(!waveInfo.stage.heavy?' mid':'')}">${waveInfo.stage.label}${waveInfo.stage.heavy||waveInfo.stage.volume?' · '+waveInfo.stage.order+' из 2':''}</span>`:'';
-  const statusChip=ci>=0&&!isDone?'<span class="dz-chip now">В работе</span>':isDone?'<span class="dz-chip done">Выполнена</span>':off?'<span class="dz-chip">Идёт</span>':(isCurrent?'<span class="dz-chip now">Сегодня по плану</span>':'<span class="dz-chip">Предстоит</span>');
+  const stageChip=w.regular?'<span class="dz-chip stage">Обычная</span>':ci>=0?`<span class="dz-chip stage">Неделя ${cycleWeek(ci)+1}/8 · ${cycleLabel(ci,!!w.hybrid)}</span>`:off?'<span class="dz-chip off">Вне плана</span>':waveInfo?`<span class="dz-chip stage${waveInfo.stage.deload?' deload':(!waveInfo.stage.heavy?' mid':'')}">${waveInfo.stage.label}${waveInfo.stage.heavy||waveInfo.stage.volume?' · '+waveInfo.stage.order+' из 2':''}</span>`:'';
+  const statusChip=(ci>=0||w.regular)&&!isDone?'<span class="dz-chip now">В работе</span>':isDone?'<span class="dz-chip done">Выполнена</span>':off?'<span class="dz-chip">Идёт</span>':(isCurrent?'<span class="dz-chip now">Сегодня по плану</span>':'<span class="dz-chip">Предстоит</span>');
   const extraInfo=isDone?[w.duration?w.duration+' мин':'',w.pulse?'пульс '+w.pulse:'',w.kcal?w.kcal+' ккал':''].filter(Boolean).join(' · '):'';
 
   const metaEdit=!isDone?'':`
@@ -3204,18 +3384,19 @@ function renderDiary(){
 
   document.getElementById('diary-content').innerHTML=`
     <div class="dz">
-      ${reading?'<button class="btn" onclick="home()">← Сегодня</button>':''}
+      ${reading?'<button class="btn" onclick="home()">← Сегодня</button>':!programs?'<button class="btn" onclick="regularList()">← Все обычные тренировки</button>':''}
       <div class="dz-head">
         <div class="dz-date">${weekDay(w)}${w.date?' · '+esc(w.date):''} · ${off?'вне плана':'тренировка '+wNo}</div>
         <div class="dz-title">${esc(off?(w.title||'Своя тренировка'):dayTitle(w,wNo))}</div>
+        ${w.regular?`<button class="edit-name" onclick="nameRegular(${w.n})">Изменить название</button>`:''}
         <div class="dz-chips">${stageChip}${statusChip}</div>
         ${ci>=0?`<div class="cy-guide">План на ${fmtDate(new Date(w.cycleDate+'T12:00:00'))} · ${cycleCount(w)} рабочих подходов. ${cycleHelp(ci,w)}</div>`:''}
         ${extraInfo?`<div class="dz-meta">${extraInfo}</div>`:''}
         ${off?'<div class="dz-meta">Не влияет на волну, планы и рекорды. Веса для сравнения — из последних плановых тренировок.</div>':''}
       </div>
-      ${isDone?'':`<button class="dz-go" onclick="openWorkoutMode(${w.n})">Режим тренировки</button>`}
+      ${isDone||!w.exercises.length?'':`<button class="dz-go" onclick="openWorkoutMode(${w.n})">Режим тренировки</button>`}
       ${listHtml}
-      <div class="actions2"><button onclick="openTmplModal()">＋ Своя тренировка</button><button onclick="showPage('cardio')">Кардио</button><button onclick="showPage('weight')">Вес</button></div>
+      ${isDone?`<div class="actions2"><button onclick="repeatWorkout(${w.n})">Повторить как обычную тренировку</button></div>`:''}
       <div class="dz-foot">
         ${metaEdit}
         <button class="btn btn-outline" style="width:100%" onclick="openModal(${w.n})">+ Добавить упражнение</button>
@@ -3224,10 +3405,10 @@ function renderDiary(){
           <textarea id="note-${w.n}" rows="2" placeholder="Самочувствие, техника, что болело" onchange="updateNote(${w.n},this.value)">${esc(w.note||'')}</textarea>
         </div>
         <div class="dz-actions">
-          ${isDone?`<button class="btn wide" onclick="toggleDone(${w.n})">Вернуть в работу</button>`:`<button class="btn btn-done wide" onclick="openFinishModal(${w.n})">Завершить тренировку</button>`}
+          ${w.regular&&!w.exercises.length&&!isDone?'':isDone?`<button class="btn wide" onclick="toggleDone(${w.n})">Вернуть в работу</button>`:`<button class="btn btn-done wide" onclick="openFinishModal(${w.n})">Завершить тренировку</button>`}
 
           <details class="wide more"><summary>Другие действия</summary><button class="btn" onclick="saveAsTemplate(${w.n})">Сделать шаблоном</button>
-          ${off?`<button class="btn wide" onclick="moveToPlan(${w.n})">Вернуть в план</button>`:`<button class="btn wide" onclick="moveOffPlan(${w.n})">Перенести вне плана</button>`}
+          ${w.cycleDate||w.regular?'':off?`<button class="btn wide" onclick="moveToPlan(${w.n})">Вернуть в план</button>`:`<button class="btn wide" onclick="moveOffPlan(${w.n})">Перенести вне плана</button>`}
           <button class="btn btn-quiet wide" onclick="deleteWeek(${w.n})">Удалить тренировку</button></details>
         </div>
         <span class="saved" id="smsg">Сохранено</span>
@@ -3400,6 +3581,7 @@ window.moveEx=function(wn,i,dir){
 window.deleteWeek=function(wn){
   if(!confirm('Удалить тренировку? Её можно будет восстановить из корзины.'))return;
   const w=getWeek(wn);if(!w)return;
+  if(viewRecord===wn)viewRecord=null;if(regularEditor===wn)regularEditor=null;
   if(!state.trash)state.trash=[];
   state.trash.push({...w,deletedAt:new Date().toISOString()});
   if(isOff(w)){
@@ -3559,8 +3741,9 @@ window.forceSave=async function(){if(!await saveToFirebase())return;const m=docu
 // Finish workout modal
 let finishWeekN=null;
 window.openFinishModal=function(wn){
-  finishWeekN=wn;
   const w=getWeek(wn);if(!w)return;
+  if(w.regular&&!w.exercises.length){openModal(wn);return;}
+  finishWeekN=wn;
 
   document.getElementById('bike-finish').hidden=!w.bike;
   document.getElementById('bike-guide').textContent=w.bike||'';
@@ -3616,8 +3799,9 @@ window.closeFinishModal=function(){
 };
 
 window.confirmFinish=async function(){
-  viewRecord=null;const w=getWeek(finishWeekN);
+  const w=getWeek(finishWeekN);
   if(w){
+    if(w.regular&&!w.exercises.length)return alert('Сначала добавь упражнение.');
     if(!w.exercises.some(e=>e.setsDone?.length)&&!confirm('Нет отмеченных подходов. Завершить занятие без них?'))return;
     if(w.bike){
       const input=document.getElementById('bike-min');
@@ -3636,6 +3820,7 @@ window.confirmFinish=async function(){
         state.cardioLog.push({date:when.toISOString(),type:'bike',duration,bikeId:w.bikeId,pulse:0,kcal:0,dist:0});
       }
     }
+    viewRecord=null;if(regularEditor===w.n)regularEditor=null;
     w.done=true;
     w.date=fmtDate(new Date());
     w.finishedAt=new Date().toISOString();
@@ -3693,7 +3878,7 @@ function renderWo(){
   const planSets=ex.sets||ex.plan||setsMap[ex.name]||'';
   // План веса — тот же расчёт, что в дневнике
   const wi=getWaveInfo(weekNo(w));
-  const wp=w.cycleDate?cycleHint(w,ex):(wi&&isPhase2Lift(ex.name))?getWavePlan(ex.name,w.n,wi.stage,waveMode(ex,w)):getAuxPlan(ex,w);
+  const wp=w.regular?null:w.cycleDate?cycleHint(w,ex):(wi&&isPhase2Lift(ex.name))?getWavePlan(ex.name,w.n,wi.stage,waveMode(ex,w)):getAuxPlan(ex,w);
   const rest=restOf(ex);
   // Отдых подставляется сам под упражнение, если таймер не идёт
   if(!timer.running&&timer.preset!==rest){timer.preset=rest;timer.rem=rest;}
@@ -3901,14 +4086,12 @@ function getAllExNames(){
 const TEMPLATES=[];
 
 window.openTmplModal=function(){
-  document.getElementById('program-selector').innerHTML=hasWeeks(state)&&!cyclePinned()&&!cycleExpired()?
-    '<button class="dz-go cy-choose" onclick="cyclePin()">'+programTitle()+' · выбрать на 8 недель</button>':'';
   const custom=(state.customTemplates||[]).map((t,i)=>({id:'custom_'+i,label:t.label,exercises:t.exercises}));
   const el=document.getElementById('tmpl-list');
   if(!custom.length){
     el.innerHTML=`<div style="text-align:center;padding:24px;color:var(--text3);font-size:var(--t-sm)">
       Нет сохранённых шаблонов.<br><br>
-      Создай тренировку вручную, добавь упражнения<br>и нажми ⭐ Сохранить как шаблон.
+      Создай тренировку вручную, добавь упражнения<br>и выбери «Сделать шаблоном» в других действиях.
     </div>`;
   }else{
     el.innerHTML=custom.map(t=>`
@@ -3920,10 +4103,6 @@ window.openTmplModal=function(){
         <button onclick="deleteTmpl(${t.id.replace('custom_','')})" style="background:none;border:none;font-size:var(--t-lg);color:var(--text3);cursor:pointer;flex-shrink:0;padding:4px">🗑️</button>
       </div>`).join('');
   }
-  el.insertAdjacentHTML('beforeend',`<div class="tmpl-item" onclick="applyTemplate('empty')">
-      <div class="tmpl-item-title">Пустая тренировка</div>
-      <div class="tmpl-item-exs">Упражнения добавишь сам — например, круг с собственным весом в отпуске</div></div>`);
-  const off=document.getElementById('tmpl-off');if(off)off.checked=cyclePinned();
   document.getElementById('tmpl-modal-bg').classList.add('show');
 };
 window.closeTmplModal=function(e){if(!e||e.target===document.getElementById('tmpl-modal-bg'))document.getElementById('tmpl-modal-bg').classList.remove('show');};
@@ -3941,8 +4120,6 @@ window.applyTemplate=function(id){
   if(id.startsWith('custom_')){tmpl=custom[parseInt(id.replace('custom_',''))];}
   if(id==='empty')tmpl={label:'',exercises:[]};
   if(!tmpl)return;
-  const offBox=document.getElementById('tmpl-off');const off=!!(offBox&&offBox.checked);
-  const n=nextSeq();
   // tmpl.plans — схема из плана для каждого упражнения этого дня (подтягивания 6×4 в одном дне и 10×4 в другом).
   // Кладём её в ex.plan, а не в ex.sets: это подсказка, фактическую схему вписываешь сам.
   const plans=tmpl.plans||{};
@@ -3953,18 +4130,7 @@ window.applyTemplate=function(id){
     if(k>=optFrom)ex.opt=true;
     return ex;
   });
-  const wk={n,done:false,note:'',date:fmtDate(new Date()),type:'custom',exercises:exs};
-  const title=templateTitle(tmpl.label);if(title)wk.title=title;
-  if(off){
-    wk.off=true;wk.createdAt=new Date().toISOString();
-    const lastPlan=state.weeks[state.weeks.length-1];
-    wk.afterN=lastPlan?lastPlan.n:0;
-    if(!state.extra)state.extra=[];
-    state.extra.push(wk);
-  }else state.weeks.push(wk);
-  state.active=n;viewRecord=null;startClock(wk);
-  scheduleSave();updateSummary();renderTabs();renderDiary();
-  document.getElementById('tmpl-modal-bg').classList.remove('show');
+  startRegular(templateTitle(tmpl.label),exs);
 };
 window.saveAsTemplate=function(wn){
   const w=getWeek(wn);if(!w)return;
@@ -4466,7 +4632,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.1 · Гибридный атлет';
+const BUILD='2.2 · Обычные тренировки и программы';
 async function renderBuild(){
   const el=document.getElementById('build-info');if(!el)return;
   let cacheTxt='нет (обычная вкладка)';
