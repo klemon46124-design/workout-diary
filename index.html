@@ -925,6 +925,17 @@ html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bot
 @media (max-width:820px),(pointer:coarse){
   .input,.note-wrap textarea,.ex-name-input,.login-input,.load-type select{font-size:16px}
 }
+.ride{margin:14px 0;padding:14px;text-align:left;background:var(--card);border:1px solid var(--border);border-left:4px solid var(--accent);border-radius:16px;font-size:14px;color:var(--text);line-height:1.45}
+.ride-head,.ride-grid{display:grid;grid-template-columns:1fr auto;align-items:center;gap:10px}
+.ride-head span,.ride-head strong{color:var(--accent)}
+.ride time{font-weight:750;font-size:25px;font-variant-numeric:tabular-nums}
+.ride progress{width:100%;height:9px;accent-color:var(--accent)}
+.ride p,.ride small,.ride label{color:var(--text2);font-size:13px}
+.ride p{margin:7px 0 12px}.ride-grid{grid-template-columns:repeat(2,minmax(0,1fr));align-items:end;margin:10px 0}
+.ride input{width:100%;min-width:0;margin-top:3px;background:var(--input-bg);color:var(--text);font-size:16px}
+.ride button{display:block;width:100%;border:none;background:var(--input-bg);color:var(--text);font:650 14px var(--font-body);min-height:44px;border-radius:12px;cursor:pointer}
+.ride .ride-done,.ride>button{margin-top:10px;background:var(--accent);color:var(--accent-ink)}
+.wo .ride{width:100%;max-width:540px;margin:0 auto 10px}.ride label:last-child:nth-child(odd){grid-column:1/-1}
 </style>
 </head>
 <body>
@@ -1167,12 +1178,13 @@ html{scroll-padding-top:calc(var(--panel-height,122px) + 8px);scroll-padding-bot
     <div id="bike-finish" hidden style="margin:12px 0">
       <p id="bike-guide" class="cy-guide"></p>
       <label class="u-label" for="bike-min">Сколько минут на велосипеде сделал</label>
-      <input id="bike-min" class="input" type="number" inputmode="numeric" min="1" max="600" placeholder="Если пропустил, оставь пустым">
+      <input id="bike-min" class="input" type="number" inputmode="decimal" step="0.01" min="0.01" max="600" placeholder="Если пропустил, оставь пустым">
       <div id="bike-check" hidden>
         <label class="u-label" for="bike-km15">Дистанция за первые 15 минут, км</label>
         <input id="bike-km15" class="input" type="number" inputmode="decimal" min="0.01" max="99" step="0.01" placeholder="По желанию">
       </div>
-      <small>Минуты сохранятся в «Кардио». Повторно вносить не нужно.</small>
+      <div id="bike-recap" class="cy-guide"></div>
+      <small>Вело сохранится в «Кардио» один раз. Чтобы пропустить, оставь время пустым.</small>
     </div>
     <button class="btn-finish" onclick="confirmFinish()">Сохранить и завершить</button>
     <button class="btn-finish-cancel" onclick="closeFinishModal()">Отмена</button>
@@ -2078,6 +2090,147 @@ function hybridResults(){
     <p class="u-hint">Последний цикл со сделанными тренировками. Показан наибольший вес в подходе от 5 повторов. Сравнивай при похожем усилии и на одном велотренажёре.</p></section>`;
 }
 
+function bikeStages(w){
+  const n=Number(w.bike?.match(/затем (\d+) раунд/)?.[1]);
+  if(!n)return [['Ровный темп',Number(w.bike?.match(/(\d+) мин/)?.[1]||15)*60]];
+  const stages=[['Разминка',300]];
+  for(let j=1;j<=n;j++)stages.push(['Бодро · '+j+'/'+n,30],['Легко · '+j+'/'+n,90]);
+  return [...stages,['Заминка',180]];
+}
+function bikePhase(w,seconds){
+  const stages=bikeStages(w),total=stages.reduce((s,x)=>s+x[1],0);
+  let edge=0;
+  for(const [label,len] of stages){
+    edge+=len;
+    if(seconds<edge)return {label,left:edge-seconds,total};
+  }
+  return {label:'Готово',left:0,total};
+}
+function linkedBike(w){return w.bikeId&&(state.cardioLog||[]).find(x=>x.bikeId===w.bikeId)}
+function bikeValues(w){
+  const a=linkedBike(w)||{};
+  return {duration:a.duration||'',dist:a.dist||'',pulse:a.pulse||'',kcal:a.kcal||'',km15:w.bike15||'',...w.bikeDraft};
+}
+function bikeTime(w){
+  const t=w.bikeClock||{};
+  return Math.min(bikePhase(w,0).total,Math.floor(((t.ms||0)+(t.start?Math.max(0,Date.now()-t.start):0))/1000));
+}
+let bikeTicker=null,bikeOwner=null,bikeLast='';
+function bikePaint(w){
+  const elapsed=bikeTime(w),p=bikePhase(w,elapsed),running=!!w.bikeClock?.start;
+  if(running&&bikeLast&&bikeLast!==p.label)beep();
+  bikeLast=p.label;
+  document.querySelectorAll('[data-ride="'+w.n+'"]').forEach(el=>{
+    el.querySelector('strong').textContent=p.label;
+    el.querySelector('time').textContent=fmtDur(p.left/60);
+    el.querySelector('progress').value=elapsed;
+    const btn=el.querySelector('button');
+    btn.textContent=!p.left?'Завершено':running?'Пауза':elapsed?'Продолжить':'Старт';
+    btn.disabled=!p.left;
+  });
+  if(running&&!p.left)pauseBike(w);
+}
+function pauseBike(w){
+  if(bikeOwner===w){clearInterval(bikeTicker);bikeTicker=null;bikeOwner=null;bikeLast=''}
+  const c=w.bikeClock;
+  if(!c?.start)return;
+  c.ms=Math.min(bikePhase(w,0).total*1000,c.ms+Math.max(0,Date.now()-c.start));c.start=0;
+  const minutes=km2(c.ms/60000);
+  if(minutes>0&&!w.bikeManual){
+    (w.bikeDraft??={}).duration=minutes;
+    document.querySelectorAll('[data-ride-min="'+w.n+'"]').forEach(el=>el.value=minutes);
+  }
+  scheduleSave();bikePaint(w);
+}
+function watchBike(w){
+  if(bikeOwner===w)return;
+  clearInterval(bikeTicker);bikeOwner=w;bikeLast='';
+  bikeTicker=setInterval(()=>{
+    if(getWeek(w.n)!==w||!w.bikeClock?.start||w.done){clearInterval(bikeTicker);bikeOwner=null;return}
+    bikePaint(w);
+  },300);
+}
+function rideClock(n,reset=false){
+  const w=getWeek(n);if(!w?.bike||w.done)return;
+  if(reset){
+    if(!confirm('Сбросить таймер вело?'))return;
+    pauseBike(w);delete w.bikeClock;
+    if(!w.bikeManual&&w.bikeDraft)delete w.bikeDraft.duration;
+    scheduleSave();refreshBike();return;
+  }
+  if(w.bikeClock?.start){pauseBike(w);return}
+  if(bikeOwner&&getWeek(bikeOwner.n)===bikeOwner)pauseBike(bikeOwner);
+  if(timer.running)stopTimer();
+  startClock(w);w.bikeClock={ms:w.bikeClock?.ms||0,start:Date.now()};
+  scheduleSave();watchBike(w);bikePaint(w);
+}
+function refreshBike(){if(woActive)renderWo();else renderDiary()}
+function bikeInput(n,key,value){
+  const w=getWeek(n);if(!w?.bike||w.done)return;
+  (w.bikeDraft??={})[key]=value;
+  if(key==='duration')w.bikeManual=value!=='';
+  scheduleSave();
+}
+function storeRide(w,data,allowEmpty=false){
+  const duration=+data.duration,dist=+data.dist,pulse=+data.pulse,kcal=+data.kcal,km=+data.km15;
+  if(![duration,dist,pulse,kcal,km].every(x=>Number.isFinite(x)&&x>=0)||duration>600||dist>1000||pulse>250||kcal>9999||km>99||!Number.isInteger(pulse)||!Number.isInteger(kcal)){
+    alert('Проверь время, дистанцию, пульс и калории.');return false;
+  }
+  const prior=linkedBike(w);
+  if(!duration){
+    if(!allowEmpty){alert('Введи фактическое время или запусти таймер.');return false}
+    if((prior||dist||pulse||kcal||km)&&!confirm(prior?'Убрать связанную запись вело из кардио?':'Время не указано. Завершить без записи вело?'))return false;
+    if(prior)state.cardioLog=state.cardioLog.filter(x=>x!==prior);
+    delete w.bikeId;
+  }else{
+    if(km&&(duration<15||(dist&&dist<km))){alert('Проверь дистанцию за 15 минут и общее время вело.');return false}
+    const values={duration,dist,pulse,kcal};
+    if(prior)Object.assign(prior,values);
+    else{
+      state.cardioLog??=[];
+      let when=new Date();
+      while(state.cardioLog.some(x=>x.date===when.toISOString()))when=new Date(when.getTime()+1000);
+      w.bikeId=when.toISOString()+'-'+w.n;
+      state.cardioLog.push({date:when.toISOString(),type:'bike',bikeId:w.bikeId,...values});
+    }
+  }
+  if(duration&&km)w.bike15=km;else delete w.bike15;
+  delete w.bikeDraft;delete w.bikeManual;delete w.bikeClock;
+  return true;
+}
+function markRide(n,edit=false){
+  const w=getWeek(n);if(!w?.bike||w.done)return;
+  if(edit)w.bikeDraft={...bikeValues(w)};
+  else{
+    pauseBike(w);
+    if(!storeRide(w,bikeValues(w)))return;
+  }
+  scheduleSave();refreshBike();
+}
+function rideCard(w,preview=false){
+  if(!w.bike)return '';
+  const n=w.n,d=bikeValues(w),prior=linkedBike(w),elapsed=bikeTime(w),p=bikePhase(w,elapsed);
+  const title='<div class="ride-head"><b>Кардио · Велотренажёр</b><span>'+p.total/60+' мин</span></div>';
+  const plan='<p>'+esc(w.bike)+'</p>';
+  const info=prior?['✓ Выполнено · '+fmtDur(prior.duration),prior.dist&&prior.dist+' км',prior.pulse&&prior.pulse+' уд/мин',prior.kcal&&prior.kcal+' ккал',w.bike15&&'за 15 мин — '+w.bike15+' км'].filter(Boolean).join(' · '):'';
+  if(preview||w.done||(prior&&!w.bikeDraft)){
+    const edit=!preview&&!w.done?'<button type="button" onclick="markRide('+n+',true)">Изменить результат</button>':'';
+    return '<section class="ride">'+title+plan+(info?'<b>'+esc(info)+'</b>':w.done?'Без записи':'')+edit+'</section>';
+  }
+  if(w.bikeClock?.start)watchBike(w);
+  function field(key,label,max,step=1){
+    return `<label>${label}<input class="input" type="number" step="${step}" min="0" max="${max}" inputmode="${step===1?'numeric':'decimal'}" ${key==='duration'?'data-ride-min="'+n+'"':''} placeholder="—" value="${esc(d[key])}" oninput="bikeInput(${n},'${key}',this.value)"></label>`;
+  }
+  return `<section class="ride">${title}${plan}
+    <div data-ride="${n}"><div class="ride-head"><strong>${p.label}</strong><time>${fmtDur(p.left/60)}</time></div>
+    <progress max="${p.total}" value="${elapsed}"></progress>
+    <div class="ride-grid"><button type="button" onclick="rideClock(${n})" ${p.left?'':'disabled'}>${!p.left?'Завершено':w.bikeClock?.start?'Пауза':elapsed?'Продолжить':'Старт'}</button>
+    <button type="button" onclick="rideClock(${n},true)">Сбросить</button></div></div>
+    <div class="ride-grid">${field('duration','Факт, мин',600,.01)}${field('dist','Дистанция, км',1000,.01)}${field('pulse','Средний пульс',250)}${field('kcal','Калории, ккал',9999)}${bikeCheck(w)?field('km15','За первые 15 мин, км',99,.01):''}</div>
+    <small>Достаточно времени. Можно ввести его вручную.</small>
+    <button class="ride-done" type="button" onclick="markRide(${n})">${prior?'Сохранить изменения':'Выполнено'}</button></section>`;
+}
+
 function bikePlan(i){
   const w=cycleWeek(i),day=i%3;
   if(day===1)return '';
@@ -2502,8 +2655,9 @@ function cycleHint(w,ex){
   }
   return null;
 }
+function strengthGuide(w){return w.bike?(w.guide||'').replace(w.bike,'').trim():w.guide||''}
 function cycleHelp(i,record){
-  if(record?.guide)return esc(record.guide);
+  if(record?.guide)return esc(strengthGuide(record));
   if(!record&&hybridMode())return hybridGuide(i);
   return CYCLE_NOTES[cycleWeek(i)]+(i%3===2?(cycleLight(i)?' Лёгкое кардио по желанию.':i%6===5?
     ' Вело по желанию — 4 раза по 30 с бодро и 90 с легко.':' По желанию 10–15 минут лёгкого вело.'):'');
@@ -2582,6 +2736,7 @@ function renderCycle(open=false){
         const cue=w.hybrid&&isHangClean(e)?e.cue:prefix==='По разминке'&&!lastDiscomfort(w,e)?firstLoadCue(e):'';
         return `<div class="cy-row"><span>${e.skill?'Навык · ':e.opt?'По желанию · ':''}${esc(e.name)}${cue?'<small>'+esc(cue)+'</small>':''}</span><b>${prefix?prefix+' · ':''}${esc(e.sets||e.plan)}</b></div>`;
       }).join('')}
+      ${rideCard(w,true)}
       <p>${w.prepPlan?'':'Разомни суставы и сделай 2–3 разминочных подхода перед базой. '}Между тяжёлыми подходами отдыхай 2–3 мин. При боли остановись. Для времени и дистанции первая цифра — подходы.</p>
       ${log?.done||(!state.pauseDay&&cyclePinned()&&cycleStartKey())?`<button class="dz-go" onclick="cycleStart(${i})">${log?(log.done?'Открыть запись':'Продолжить'):'Начать тренировку'} · ${day(i)}</button>`:''}
     </div></details></div>${programShelf()}`;
@@ -3623,6 +3778,7 @@ function renderDiary(){
       ${prepPanel(w)}
       ${isDone||!w.exercises.length?'':`<button class="dz-go" onclick="openWorkoutMode(${w.n})">Режим тренировки</button>`}
       ${listHtml}
+      ${rideCard(w)}
       ${isDone?`<div class="actions2"><button onclick="repeatWorkout(${w.n})">Повторить как обычную тренировку</button></div>`:''}
       <div class="dz-foot">
         ${metaEdit}
@@ -3974,11 +4130,14 @@ window.openFinishModal=function(wn){
   if(w.regular&&!w.exercises.length){openModal(wn);return;}
   finishWeekN=wn;
 
+  if(w.bikeClock?.start)pauseBike(w);
+  const rideData=bikeValues(w);
   document.getElementById('bike-finish').hidden=!w.bike;
+  document.getElementById('bike-recap').textContent=[rideData.dist&&rideData.dist+' км',rideData.pulse&&rideData.pulse+' уд/мин',rideData.kcal&&rideData.kcal+' ккал'].filter(Boolean).join(' · ');
   document.getElementById('bike-guide').textContent=w.bike||'';
-  document.getElementById('bike-min').value=(state.cardioLog||[]).find(x=>x.bikeId&&x.bikeId===w.bikeId)?.duration||'';
+  document.getElementById('bike-min').value=rideData.duration;
   document.getElementById('bike-check').hidden=!bikeCheck(w);
-  document.getElementById('bike-km15').value=w.bike15||'';
+  document.getElementById('bike-km15').value=rideData.km15;
   // Calculate duration
   const now=new Date();
   const duration=w.startedAt?Math.round((now-new Date(w.startedAt))/60000):0;
@@ -4041,20 +4200,7 @@ window.confirmFinish=async function(){
       const distance=document.getElementById('bike-km15');
       const km=bikeCheck(w)?Number(distance.value):0;
       if(bikeCheck(w)&&!distance.reportValidity())return;
-      if(km&&duration<15)return alert('Для сравнения дистанции нужно минимум 15 минут вело. Уточни время или очисти дистанцию.');
-      const prior=w.bikeId&&(state.cardioLog||[]).find(x=>x.bikeId===w.bikeId);
-      if(prior&&!duration){
-        if(!confirm('Убрать связанную запись вело из кардио?'))return;
-        state.cardioLog=state.cardioLog.filter(x=>x!==prior);delete w.bikeId;
-      }else if(prior)prior.duration=duration;
-      else if(duration){
-        state.cardioLog??=[];
-        let when=new Date();
-        while(state.cardioLog.some(x=>x.date===when.toISOString()))when=new Date(when.getTime()+1000);
-        w.bikeId=when.toISOString()+'-'+w.n;
-        state.cardioLog.push({date:when.toISOString(),type:'bike',duration,bikeId:w.bikeId,pulse:0,kcal:0,dist:0});
-      }
-      if(bikeCheck(w)){if(km)w.bike15=km;else delete w.bike15}
+      if(!storeRide(w,{...bikeValues(w),duration,km15:km},true))return;
     }
     viewRecord=null;if(regularEditor===w.n)regularEditor=null;
     w.done=true;
@@ -4089,7 +4235,7 @@ window.openWorkoutMode=function(wn){
   startClock(w);scheduleSave();
   woWeekN=wn;woActive=true;document.getElementById('wo-body').scrollTop=0;
   const i=w.exercises.findIndex(ex=>(ex.setsDone||[]).length<woSetsCount(ex));
-  woIdx=i>-1?i:0;
+  woIdx=i>-1?i:w.bike?w.exercises.length:0;
   document.getElementById('wo').classList.add('show');
   if(woWakeOn)requestWakeLock();
   syncTimer();
@@ -4109,6 +4255,17 @@ window.closeWorkoutMode=function(){
 function renderWo(){
   if(!woActive)return;
   const w=getWeek(woWeekN);if(!w){closeWorkoutMode();return;}
+  const ride=!!w.bike&&woIdx===w.exercises.length;
+  document.getElementById('wo-time').hidden=ride;
+  document.getElementById('wo-tbtn').hidden=ride;
+  if(ride){
+    document.getElementById('wo-title').textContent='Велотренажёр';
+    document.getElementById('wo-sub').textContent='Кардио после силовой части';
+    document.getElementById('wo-prev').disabled=!woIdx;
+    document.getElementById('wo-next').disabled=true;
+    document.getElementById('wo-body').innerHTML=rideCard(w)+`<button class="btn" onclick="closeWorkoutMode();openFinishModal(${w.n})">Завершить тренировку</button>`;
+    return;
+  }
   const ex=w.exercises[woIdx];if(!ex){closeWorkoutMode();return;}
   const total=woSetsCount(ex),done=(ex.setsDone||[]).length;
   const planSets=schemeOf(ex);
@@ -4146,12 +4303,13 @@ function renderWo(){
     <div class="wo-rest">${wp?`План ${wp.kg} кг · `:''}отдых ${fmtRest(rest)}</div>
     <div class="wo-sets">${setsEditor(w,ex,woIdx,wp?.kg,true)}</div>
     <div class="wo-rest"><label><input type="checkbox" ${state.autoRest!==false?'checked':''} onchange="state.autoRest=this.checked;scheduleSave()"> Отдых после подхода</label></div>
-    ${w.hybrid?`<div class="wo-rest">${esc(w.guide)}</div>`:''}
+    ${w.hybrid?`<div class="wo-rest">${esc(strengthGuide(w))}</div>`:''}
+    ${w.bike?`<button class="btn" onclick="woGo(${w.exercises.length-woIdx})">К кардио · Велотренажёр ${bikePhase(w,0).total/60} мин →</button>`:''}
     <button class="btn" onclick="closeWorkoutMode();openFinishModal(${w.n})">Завершить тренировку</button>
     ${lockHint}`;
 
   document.getElementById('wo-prev').disabled=woIdx===0;
-  document.getElementById('wo-next').disabled=woIdx>=w.exercises.length-1;
+  document.getElementById('wo-next').disabled=!w.bike&&woIdx>=w.exercises.length-1;
   renderTimerUI();
   updateMediaSession();
 }
@@ -4159,7 +4317,7 @@ function renderWo(){
 window.woGo=function(d){
   const w=getWeek(woWeekN);if(!w)return;
   const n=woIdx+d;
-  if(n<0||n>=w.exercises.length)return;
+  if(n<0||n>=w.exercises.length+(w.bike?1:0))return;
   woIdx=n;renderWo();document.getElementById('wo-body').scrollTop=0;
 };
 window.woToggleSet=function(si){
@@ -4702,6 +4860,7 @@ window.deleteCardio=function(idx){
   const sorted=[...state.cardioLog].sort((a,b)=>new Date(b.date)-new Date(a.date));
   const item=sorted[idx];if(!item)return;
   if(!confirm('Удалить запись?'))return;
+  if(item.bikeId)for(const w of state.weeks)if(w.bikeId===item.bikeId){delete w.bikeId;delete w.bike15}
   state.cardioLog=state.cardioLog.filter(e=>e.date!==item.date);
   scheduleSave();renderCardio();
 };
@@ -4875,7 +5034,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.5.2 · Компактный шрифт';
+const BUILD='2.6 · Кардио в тренировке';
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(([entry])=>{
     document.documentElement.style.setProperty('--panel-height',entry.target.offsetHeight+'px');

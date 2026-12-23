@@ -82,6 +82,20 @@ for(let i=0;i<24;i++){
  if(i===0)assert(w.bike.includes('20 мин'))
  if(i===2)assert(w.bike.includes('15 мин'))
  assert.equal(!!w.bike,i%3!==1)
+ assert.equal(rideCard(w,true).includes('Велотренажёр'),i%3!==1)
+ if(w.bike){
+   const mins=[35,41,48,25,48,55,55,25][cycleWeek(i)]
+   const day0=cycleBuild(3*cycleWeek(i)),day2=cycleBuild(3*cycleWeek(i)+2)
+   assert.equal(bikePhase(day0,0).total+bikePhase(day2,0).total,mins*60)
+   assert.equal(bikePhase(w,bikePhase(w,0).total).left,0)
+   assert(!strengthGuide(w).includes(w.bike))
+ }
+ if(i===5){
+   assert.equal(bikePhase(w,299).left,1)
+   assert.equal(bikePhase(w,300).label,'Бодро · 1/4')
+   assert.equal(bikePhase(w,330).label,'Легко · 1/4')
+   assert.equal(bikePhase(w,780).label,'Заминка')
+ }
  assert.equal(w.exercises.filter(x=>x.skill).length,1)
  if(cycleLight(i))assert(!w.guide.includes('раундов'))
 }
@@ -183,7 +197,28 @@ for(let i=0;i<24;i++){
    assert.equal(cycleHint(w,w.exercises[1]),null)
    editSet(w.n,1,0,'kg','20')
  }
+ if(i===5){
+   openWorkoutMode(w.n);woGo(w.exercises.length-woIdx)
+   assert(dom['wo-body'].innerHTML.includes('Кардио · Велотренажёр'))
+   rideClock(w.n)
+   w.bikeClock.start-=300000
+   pauseBike(w)
+   assert.equal(w.bikeDraft.duration,5)
+   rideClock(w.n)
+   w.bikeClock.start-=660000
+   bikePaint(w)
+   assert.equal(w.bikeDraft.duration,16)
+   assert.equal(w.bikeClock.start,0)
+   bikeInput(w.n,'dist','6.7');bikeInput(w.n,'pulse','130');bikeInput(w.n,'kcal','120')
+   markRide(w.n)
+   assert.equal(linkedBike(w).duration,16)
+   markRide(w.n,true);bikeInput(w.n,'dist','6.8');markRide(w.n)
+   assert.equal(linkedBike(w).dist,6.8)
+   assert.equal(state.cardioLog.filter(x=>x.bikeId===w.bikeId).length,1)
+   woGo(-1);assert(!dom['wo-time'].hidden);closeWorkoutMode()
+ }
  toggleSet(w.n,1,0);openFinishModal(w.n)
+ if(i===5)assert.equal(dom['bike-min'].value,16)
  assert.equal(dom['bike-finish'].hidden,i%3===1)
  assert.equal(dom['bike-check'].hidden,![0,18].includes(i))
  if(i===0||i===18)dom['bike-km15'].value=i===0?'5.1':'5.6'
@@ -191,6 +226,11 @@ for(let i=0;i<24;i++){
  await confirmFinish()
  if(i===0){toggleDone(w.n);openFinishModal(w.n);dom['bike-min'].value='16';await confirmFinish()}
 }
+assert.equal(linkedBike(cycleLog(5)).pulse,130)
+assert.equal(linkedBike(cycleLog(5)).dist,6.8)
+assert.equal(linkedBike(cycleLog(5)).kcal,120)
+assert.equal(linkedBike(cycleLog(5)).duration,15)
+console.log('bike card, timer, pause, transitions, edit, deduplication ok')
 assert.equal(cycleLog(0).bike15,5.1)
 assert.equal(cycleLog(18).bike15,5.6)
 assert(hybridResults().includes('5,1 км')&&hybridResults().includes('5,6 км'))
