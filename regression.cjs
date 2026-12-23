@@ -21,13 +21,13 @@ const before=structuredClone(state.weeks)
 assert(hybridMode())
 {
  const day=cycleBuild(0),second=cycleBuild(1),third=cycleBuild(2)
- assert.equal(cycleHint(day,day.exercises[1]).kg,60)
+ assert.equal(cycleHint(day,day.exercises[2]).kg,60)
  const blank={...structuredClone(state.weeks.at(-1)),finishedAt:'2026-12-21T10:00:00Z'}
  blank.exercises[0].kg=''
  state.weeks.push(blank)
- assert.equal(cycleHint(day,day.exercises[1]).kg,60)
+ assert.equal(cycleHint(day,day.exercises[2]).kg,60)
  blank.exercises[0].effort='3'
- assert.equal(cycleHint(day,day.exercises[1]),null)
+ assert.equal(cycleHint(day,day.exercises[2]),null)
  state.weeks.pop()
  assert.equal(cycleHint(second,second.exercises[1]),null)
  assert.equal(loadKind(second.exercises[2]),'body')
@@ -50,9 +50,19 @@ assert(hybridMode())
 }
 for(let i=0;i<24;i++){
  const w=cycleBuild(i)
- assert.equal(cycleCount(w),[20,18,17][i%3]-(cycleLight(i)?6:0))
+ const clean=w.exercises.filter(x=>x.name==='Взятие штанги на грудь с виса')
+ const power=[0,3,6,12,15,18].includes(i)
+ assert.equal(clean.length,Number(power))
+ if(power){
+   assert.equal(w.exercises[1],clean[0])
+   assert.equal(w.exercises[2].name,'Присед со штангой')
+   assert.equal(clean[0].plan,'3×3')
+   assert.equal(restOf(clean[0]),120)
+   assert.equal(cycleHint(w,clean[0]),null)
+ }
+ assert.equal(cycleCount(w),[20,18,17][i%3]-(cycleLight(i)?6:0)+(power?3:0))
  if(!cycleLight(i)){
-   const plans=w.exercises.slice(1,4).map(x=>x.plan)
+   const plans=w.exercises.filter(x=>!isHangClean(x)).slice(1,4).map(x=>x.plan)
    if(i%3===0)assert.deepEqual(plans.slice(0,2),['5×4','5×4'])
    if(i%3===1)assert.deepEqual(plans.slice(0,2),['5×4','6×4'])
    if(i%3===2)assert.equal(plans[1],'8×3')
@@ -157,17 +167,21 @@ for(let i=0;i<24;i++){
    assert.equal(cycleHint(w,w.exercises[2]),null)
  }
  if(i===3||i===15){
-   const prev=cycleLog(i-3).exercises[1],backup=structuredClone(prev)
+   const prev=cycleLog(i-3).exercises[2],backup=structuredClone(prev)
    Object.assign(prev,{kg:'80',setsDone:[0,1,2,3],actual:{},effort:'0'})
-   assert.equal(cycleHint(w,w.exercises[1]).kg,80+exStep(prev.name))
+   assert.equal(cycleHint(w,w.exercises[2]).kg,80+exStep(prev.name))
    prev.effort='2'
-   assert.equal(cycleHint(w,w.exercises[1]).kg,80-exStep(prev.name))
+   assert.equal(cycleHint(w,w.exercises[2]).kg,80-exStep(prev.name))
    prev.effort='0'
    prev.setsDone.pop()
-   assert.equal(cycleHint(w,w.exercises[1]).kg,80)
+   assert.equal(cycleHint(w,w.exercises[2]).kg,80)
    prev.effort='3'
+   assert.equal(cycleHint(w,w.exercises[2]),null)
+   cycleLog(i-3).exercises[2]=backup
+ }
+ if([0,3,6,12,15,18].includes(i)){
    assert.equal(cycleHint(w,w.exercises[1]),null)
-   cycleLog(i-3).exercises[1]=backup
+   editSet(w.n,1,0,'kg','20')
  }
  toggleSet(w.n,1,0);openFinishModal(w.n)
  assert.equal(dom['bike-finish'].hidden,i%3===1)

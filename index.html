@@ -1990,12 +1990,15 @@ function choosePreview(v){
   variantPreview=v;cycleSelected=0;renderCycle(true);
 }
 function programTitle(){return hybridMode()?'Гибридный атлет':'Сила и выносливость'}
+const HANG_CLEAN='Взятие штанги на грудь с виса';
+function isHangClean(ex){return ex.name===canonName(HANG_CLEAN)&&ex.name===ex.cycleName}
 function hybridDay(i){
   const w=cycleWeek(i), light=cycleLight(i), b=w%2, advanced=w>=4&&!light;
   const cue='Оставь 2–3 повтора в запасе. При дискомфорте пропусти навык.';
   if(i%3===0)return ['Присед и жим',
     advanced?['Высокие подтягивания',2,2,'Без раскачки. Если нет чистой тяги, оставь лопаточные.']:['Лопаточные подтягивания',5,2,'Прямые руки, плечи от ушей.'],
-    [['Присед со штангой',5,4],['Жим лёжа',5,4],['Тяга Т-грифа с упором',8,4],
+    [...(light?[]:[[HANG_CLEAN,3,3,'Перед приседом. Начни с лёгкого грифа. Сохраняй скорость и точный приём. Если техника ухудшается, закончи. При дискомфорте в запястьях, шее, спине или колене пропусти упражнение.']]),
+     ['Присед со штангой',5,4],['Жим лёжа',5,4],['Тяга Т-грифа с упором',8,4],
     ['Сгибания ног в тренажёре',10,3],['Разведение гантелей в стороны',12,3],
     [b?'Мёртвый жук':'Жим Палоффа в блоке',10,2,'На каждую сторону']]];
   if(i%3===1)return ['Трэп-гриф и баланс',
@@ -2423,6 +2426,7 @@ function hybridStart(i,ex){
   return null;
 }
 function firstLoadCue(ex){
+  if(isHangClean(ex))return '';
   if(!['weight','carry'].includes(loadKind(ex)))return '';
   if(/трэп/i.test(ex.name))return 'Начни с пустого трэп-грифа. Запиши суммарный вес с грифом.';
   if(/блок|бабочка|тренажёр|жим ногами/i.test(ex.name))return 'Начни с минимального сопротивления тренажёра.';
@@ -2431,6 +2435,7 @@ function firstLoadCue(ex){
 }
 
 function cycleHint(w,ex){
+  if(w.hybrid&&isHangClean(ex))return null;
   if(!hasLoad(ex)||w.done)return null;
   if(loadKind(ex)==='assist'){
     if(!sameRun(w)||lastDiscomfort(w,ex))return null;
@@ -2568,8 +2573,8 @@ function renderCycle(open=false){
       <div class="cy-label">${cycleCount(w)} рабочих подходов · повторы × подходы</div>
       ${w.exercises.map(e=>{
         const kg=e.kg!==''&&e.kg!=null?Number(e.kg):cycleHint(w,e)?.kg;
-        const prefix=loadText(e,kg)||(w.hybrid&&!kg&&!log?.done&&hasLoad(e)?'По разминке':'');
-        const cue=prefix==='По разминке'&&!lastDiscomfort(w,e)?firstLoadCue(e):'';
+        const prefix=loadText(e,kg)||(w.hybrid&&isHangClean(e)&&!log?.done?'Лёгкий вес':'')||(w.hybrid&&!kg&&!log?.done&&hasLoad(e)?'По разминке':'');
+        const cue=w.hybrid&&isHangClean(e)?e.cue:prefix==='По разминке'&&!lastDiscomfort(w,e)?firstLoadCue(e):'';
         return `<div class="cy-row"><span>${e.skill?'Навык · ':e.opt?'По желанию · ':''}${esc(e.name)}${cue?'<small>'+esc(cue)+'</small>':''}</span><b>${prefix?prefix+' · ':''}${esc(e.sets||e.plan)}</b></div>`;
       }).join('')}
       <p>${w.prepPlan?'':'Разомни суставы и сделай 2–3 разминочных подхода перед базой. '}Между тяжёлыми подходами отдыхай 2–3 мин. При боли остановись. Для времени и дистанции первая цифра — подходы.</p>
@@ -3578,7 +3583,7 @@ function renderDiary(){
       items.map(it=>it.i===openIdx?openHtml(it):rowHtml(it)).join('');
   };
   const listHtml=w.cycleDate
-    ? section('Навык',req.filter(it=>it.ex.skill))+section('Основная часть',req.filter(it=>!it.ex.skill))+section('По желанию',opt)
+    ? section('Навык',req.filter(it=>it.ex.skill))+section('Взрывная сила',req.filter(it=>w.hybrid&&isHangClean(it.ex)))+section('Основная часть',req.filter(it=>!it.ex.skill&&!(w.hybrid&&isHangClean(it.ex))))+section('По желанию',opt)
     :hasOpt
     ? section('Обязательно',req)+section('Если есть время',opt)
     : section('Упражнения',info);
@@ -4865,7 +4870,7 @@ window.addEventListener('offline',()=>{setSyncStatus('📴',false);});
 if(!navigator.onLine)setSyncStatus('📴',false);
 
 // Метка сборки: меняется вместе с файлом, чтобы не гадать, какая версия крутится на телефоне
-const BUILD='2.5 · Гибридный атлет';
+const BUILD='2.5.1 · Гибридный атлет';
 if(typeof ResizeObserver!=='undefined'){
   new ResizeObserver(([entry])=>{
     document.documentElement.style.setProperty('--panel-height',entry.target.offsetHeight+'px');
